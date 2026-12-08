@@ -1,13 +1,14 @@
 // FocusTrap: while `active`, Tab and Shift+Tab cycle among the
 // focusables inside it (the primitives' `trap`, on every renderer), and the
 // focus moves in when it activates: to its FocusTrap.Start, else to
-// its first focusable (ren-core's `$focus`).
+// its first focusable (ren-core's `$focus`), no box scrolling to it.
 
 import { View, Action, read, $active, $context, $lookup, $owner, $cleanup, $watch, $untrack, $focus } from 'ren-core';
 import { Clock } from '../../theme/motion.js';
 import { styled } from '../../theme/style.js';
 import { pass } from '../layout/layout.jsx';
 import { handOn } from '../ref.js';
+import { focusStill, STILL } from '../focus.js';
 
 /** The FocusTrap around a FocusTrap.Start: where it registers. */
 const Slot = $context(/** @type {{ node: any } | null} */ (null));
@@ -15,15 +16,13 @@ const Slot = $context(/** @type {{ node: any } | null} */ (null));
 /** A zero-size, see-through Action: a focus stop nobody sees. */
 const HIDDEN = Object.freeze({ position: 'absolute', width: 0, height: 0, minHeight: 0, minWidth: 0, padding: 0, border: 0, opacity: 0 });
 
-/** Focuses a node when it can take focus. @param {any} node */
-const focus = node => void (node != null && typeof node.focus === 'function' && node.focus());
-
 /**
  * Keeps the focus inside its children while `active` (true by default).
  * When it activates (at the Clock's next frame, once laid out), the focus
  * moves to its FocusTrap.Start, or else to its first focusable, on
  * every renderer (ren-core's `$focus`; none in a worker, whose refs are
- * handles: the focus stays where it is until Tab enters).
+ * handles: the focus stays where it is until Tab enters). No box scrolls
+ * to it (`STILL`): what it traps may still be on its way in.
  * @param {Record<string, any>} props
  */
 export function FocusTrap(props) {
@@ -41,8 +40,8 @@ export function FocusTrap(props) {
     cancel?.();
     cancel = clock.frame(() => { // timer: feature, the focus once the trapped content is laid out (a measurement's frame)
       cancel = null;
-      if (slot.node != null) focus(slot.node);
-      else $focus(box);
+      if (slot.node != null) focusStill(slot.node);
+      else $focus(box, false, STILL);
     });
   };
   $watch(R, active, on => {

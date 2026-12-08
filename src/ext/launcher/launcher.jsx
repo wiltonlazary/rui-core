@@ -10,7 +10,7 @@ import { styled, pressLook } from '../../theme/style.js';
 import { $ui } from '../../theme/theme.jsx';
 import { pageColors, fontBelow } from '../../theme/resolve.js';
 import { Modal } from '../../core/overlays/index.js';
-import { focus, keyOf, prevent, activeOf, ActionRow } from '../../core/overlays/shared.jsx';
+import { focusStill, keyOf, prevent, activeOf, ActionRow } from '../../core/overlays/shared.jsx';
 import { $combobox } from '../../core/combobox/store.js';
 import { Highlight } from '../../core/typography/index.js';
 import { LauncherContext, $launcher, launcherMatch, firstActions, matching, isGroup } from './store.js';
@@ -114,7 +114,7 @@ export function Launcher(props) {
     if (open) moved = false;
     list.reset();
     props.onOpenChange?.(open);
-    if (open) next(() => focus(field));
+    if (open) next(() => focusStill(field));
     else if (read(props.keepSearch) !== true) setSearch('');
   });
   $watch(R, search, () => list.reset());

@@ -436,7 +436,11 @@ What exists is listed in `test/exports.lock.json`; open work is in
   first or last place).
 - Focus: FocusTrap, `$trap`, Modal, Drawer and a trapped Popover move
   the focus to their first focusable (ren-core's `$focus`) unless given
-  one; Launcher's shortcut is heard anywhere in the root (`$keys`).
+  one; Launcher's shortcut is heard anywhere in the root (`$keys`). The
+  focus taken on opening (theirs, a Menu's first item opened by a key, a
+  Launcher's search) scrolls nothing on the DOM (`preventScroll`): the
+  content may still be on its way in from outside its box (a Drawer off
+  its edge), and the page behind it stays where it is.
 
 ## Meaning
 

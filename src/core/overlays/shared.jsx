@@ -248,8 +248,7 @@ export function roomOf(screen, layer) {
 /** True when a node can be measured (not a worker's Handle). @param {any} node */
 export const measurable = node => node != null && typeof node.getBoundingClientRect === 'function';
 
-/** Focuses a node when it can take focus. @param {any} node */
-export const focus = node => void (node != null && typeof node.focus === 'function' && node.focus());
+export { focus, focusStill, STILL } from '../focus.js';
 
 /**
  * The element with the focus in a node's document, on every renderer (the

@@ -14,7 +14,7 @@ import { $ui } from '../../theme/theme.jsx';
 import { pageColors, radiusOf, shadowOf, spacing, colorOf } from '../../theme/resolve.js';
 import { alpha } from '../../theme/colors.js';
 import { LAYERS } from '../../theme/layers.js';
-import { Layer, $controlled, $presence, timingOf, motionOf, moved, Close, focus, keyOf, activeOf, partOf, dismissOf, shadeColor, shadeOpacity, handled } from './shared.jsx';
+import { Layer, $controlled, $presence, timingOf, motionOf, moved, Close, focus, focusStill, STILL, keyOf, activeOf, partOf, dismissOf, shadeColor, shadeOpacity, handled } from './shared.jsx';
 import { DECOR } from '../../theme/meaning.js';
 import { ModalStack, StackContext, seat } from './modal-stack.jsx';
 import { tables } from '../../own.js';
@@ -121,7 +121,8 @@ function $dialog(props, kind) {
   /**
    * Moves focus in once the content is laid out (the next frame), noting
    * where it was: to its first focusable (ren-core's `$focus`: the close
-   * button, a field), the holder last of all.
+   * button, a field), the holder last of all. Nothing scrolls to it
+   * (`STILL`): the content is still on its way in, a Drawer off its edge.
    * @param {any} node the content
    */
   const enter = node => {
@@ -141,10 +142,10 @@ function $dialog(props, kind) {
       // The holder of an earlier opening goes first, so the search below never lands on it (and
       // never loses the focus as it goes).
       $batch(R, () => $write(needHolder, false));
-      if ($focus(node)) return;
+      if ($focus(node, false, STILL)) return;
       // Nothing focusable inside: build the holder (a focusable in the Tab cycle only then) and focus it.
       $batch(R, () => $write(needHolder, true));
-      focus(first());
+      focusStill(first());
     });
   };
   /** Gives the focus back where it was on open (`refocus`); with that element gone, to what stands in its place. */

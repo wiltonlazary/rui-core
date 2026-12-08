@@ -5,6 +5,7 @@
 import { $signal, $write, $untrack, $watch, $lookup, $focus, read } from 'ren-core';
 import { rooted, ending, later } from './shared.js';
 import { Clock, platformClock } from '../theme/motion.js';
+import { focusStill, STILL } from '../core/focus.js';
 
 /** @typedef {import('ren-core').Graph} Root */
 /**
@@ -202,7 +203,7 @@ export function $move(...args) {
  * Shift+Tab cycle among its focusables (ren-core's `trap`, on every
  * renderer). When it activates, the focus moves at the next frame of the
  * Clock to the element given to `start` (a ref), else to its first focusable (ren-core's `$focus`; none
- * in a worker, whose refs are handles).
+ * in a worker, whose refs are handles), no box scrolling to it.
  * @param {...any} args [root], active (true; a value, accessor or signal)
  * @returns {{ props: { trap: () => boolean, ref: (node: any) => void }, start: (node: any) => void, active: () => boolean }}
  */
@@ -227,8 +228,8 @@ export function $trap(...args) {
     cancel?.();
     cancel = clock.frame(() => { // timer: feature, the focus once the trapped element is laid out (a measurement's frame)
       cancel = null;
-      if (first != null && typeof first.focus === 'function') first.focus();
-      else $focus(element);
+      if (first != null && typeof first.focus === 'function') focusStill(first);
+      else $focus(element, false, STILL);
     });
   };
   $watch(R, active, on => {

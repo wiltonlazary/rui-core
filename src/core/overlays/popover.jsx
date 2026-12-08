@@ -14,7 +14,7 @@ import { styled } from '../../theme/style.js';
 import { pageColors, radiusOf, shadowOf, sized, tooltipColors } from '../../theme/resolve.js';
 import { $ui } from '../../theme/theme.jsx';
 import { LAYERS } from '../../theme/layers.js';
-import { Placed, Layer, Arrow, $controlled, $presence, timingOf, motionOf, $delay, moved, sideOf, focus, keyOf, rectOf, partOf, dismissOf, handled, activeOf } from './shared.jsx';
+import { Placed, Layer, Arrow, $controlled, $presence, timingOf, motionOf, $delay, moved, sideOf, focus, focusStill, STILL, keyOf, rectOf, partOf, dismissOf, handled, activeOf } from './shared.jsx';
 import { $nextFrame } from '../misc/tween.js';
 import { tables } from '../../own.js';
 import { TriggerMeaning, state as ariaState, $uid } from '../../theme/meaning.js';
@@ -455,13 +455,13 @@ export function Panel(props) {
   const later = $nextFrame();
   // Open by the keyboard, or trapping: the focus goes in once it is laid
   // out, to the first item (a Menu's), else trapping to the first focusable
-  // inside (ren-core's `$focus`).
+  // inside (ren-core's `$focus`); nothing scrolls to it (`STILL`), the panel still on its way in.
   $watch($active(), store.isOpen, open => {
     if (open && (trap() || store.keyboard))
       later(() => {
         const item = store.first?.() ?? null;
-        if (item !== null) focus(item);
-        else if (trap()) $focus(drop);
+        if (item !== null) focusStill(item);
+        else if (trap()) $focus(drop, false, STILL);
       });
     store.keyboard = false;
   });

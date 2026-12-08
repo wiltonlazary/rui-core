@@ -7,7 +7,7 @@
 
 import { View, Show, read, $active, $signal, $read, $write, $writable, $watch, $keys, $untrack } from 'ren-core';
 import { Menu, $menu } from './menu.jsx';
-import { Layer, focus, keyOf, handled } from './shared.jsx';
+import { Layer, focusStill, keyOf, handled } from './shared.jsx';
 import { boxOf, $nextFrame } from '../misc/tween.js';
 import { LAYERS } from '../../theme/layers.js';
 
@@ -64,7 +64,7 @@ function Keyed(props) {
   const store = $menu();
   const later = $nextFrame();
   $watch(R, props.open, open => {
-    if (open && $untrack(R, () => props.keys?.() === true)) later(() => focus(store.first?.() ?? null));
+    if (open && $untrack(R, () => props.keys?.() === true)) later(() => focusStill(store.first?.() ?? null));
   });
   return null;
 }
