@@ -3,7 +3,7 @@
 // cover, an empty state, a sticky header over a scrolling body, and
 // virtual rows (only the rows in view are built) for large row sets.
 
-import { View, Label, Scroll, Shape, Action, For, Show, read, $active, $signal, $read, $write, $untrack } from 'ren-core';
+import { View, Label, Scroll, Shape, Action, For, Show, read, $active, $signal, $read, $write, $memo, $untrack } from 'ren-core';
 import { $ui } from '../../theme/theme.jsx';
 import { styled, pressLook } from '../../theme/style.js';
 import { pageColors, radiusOf, colorOf, TINTS } from '../../theme/resolve.js';
@@ -118,10 +118,19 @@ export function DataTable(props) {
     return typeof own === 'function' ? own(record, index) : (record?.id ?? index);
   };
   const order = $controlled(props, 'order', 'defaultOrder', /** @type {Order | null} */ (null), o => props.onOrderChange?.(o));
-  const sorted = () => {
+  // Sorted once per change (in an object of its own: rows changed in place, told by a signal, show too).
+  const ordered = $memo(R, () => {
     const records = /** @type {any[]} */ (read(props.rows) ?? []);
-    return props.order !== undefined ? records : sortRecords(records, read(props.fields), order.get());
-  };
+    return { rows: props.order !== undefined ? records : sortRecords(records, read(props.fields), order.get()) };
+  });
+  const sorted = () => /** @type {{ rows: readonly any[] }} */ ($read(ordered)).rows;
+  /** Each row's index, for the keys that need one (built when the first asks). */
+  const places = $memo(R, () => {
+    /** @type {Map<any, number>} */
+    const at = new Map();
+    sorted().forEach((record, i) => void (at.has(record) || at.set(record, i)));
+    return at;
+  });
   // `pages` and `picking` are part props: false, or their options (read live).
   const paging = () => partOf(read(props.pages), false);
   const perPage = () => {
@@ -153,15 +162,14 @@ export function DataTable(props) {
   const keyOf = record => {
     const own = props.idOf;
     if (typeof own !== 'function' && record?.id != null) return record.id;
-    const index = sorted().indexOf(record);
+    const index = /** @type {Map<any, number>} */ ($read(places)).get(record) ?? -1;
     if (typeof own === 'function') return own(record, index);
     // A record not among the rows (a stale selection) is keyed by itself, never as a row's index.
     return index < 0 ? record : index;
   };
-  const isSelected = (/** @type {any} */ record) => {
-    const id = keyOf(record);
-    return selection.get().some(r => keyOf(r) === id);
-  };
+  /** The selected rows' keys. */
+  const picked = $memo(R, () => new Set(selection.get().map(keyOf)));
+  const isSelected = (/** @type {any} */ record) => /** @type {Set<any>} */ ($read(picked)).has(keyOf(record));
   const canSelect = (/** @type {any} */ record) => picking()?.allow?.(record) !== false;
   const toggle = (/** @type {any} */ record) => {
     const list = $untrack(R, selection.get);
@@ -174,9 +182,11 @@ export function DataTable(props) {
   const toggleAll = () => {
     const list = $untrack(R, selection.get);
     const mine = $untrack(R, pageSelectable);
-    const ids = new Set(mine.map(keyOf));
-    if ($untrack(R, allSelected)) selection.set(list.filter(r => !ids.has(keyOf(r))));
-    else selection.set([...list, ...mine.filter(r => !list.some(s => keyOf(s) === keyOf(r)))]);
+    const off = $untrack(R, () => mine.filter(r => !isSelected(r)));
+    if (mine.length > 0 && off.length === 0) {
+      const ids = new Set($untrack(R, () => mine.map(keyOf)));
+      selection.set($untrack(R, () => list.filter(r => !ids.has(keyOf(r)))));
+    } else selection.set([...list, ...off]);
   };
   const pressSort = (/** @type {Column} */ column) => {
     const now = $untrack(R, order.get);

@@ -222,6 +222,46 @@ describe('DataTable', () => {
     dispose();
   });
 
+  it('selecting every row reads each row a bounded number of times, with ids or without', async () => {
+    const { onDom } = await import('./harness.jsx');
+    const n = 60;
+    const rows = Array.from({ length: n }, (_, i) => ({ name: `r${(i * 7) % n}` }));
+    /** @param {Record<string, any>} props @param {{ n: number }} reads */
+    const run = (props, reads) => {
+      /** @type {any[]} */
+      let picked = [];
+      const v = onDom(() => (
+        <Rui>
+          <DataTable rows={rows} picking={{ onChange: (/** @type {any[]} */ l) => (picked = l) }} {...props} />
+        </Rui>
+      ));
+      v.text();
+      const boxes = () => [...v.document.body.querySelectorAll('[role="checkbox"]')];
+      const press = (/** @type {any} */ box) => {
+        box.dispatchEvent(new v.window.MouseEvent('click', { bubbles: true }));
+        $flush(v.root);
+      };
+      reads.n = 0;
+      press(boxes()[0]);
+      assert.equal(picked.length, n);
+      assert.equal(boxes().filter((/** @type {any} */ b) => b.getAttribute('aria-checked') === 'true').length, n + 1, 'every box is checked');
+      const all = reads.n;
+      press(boxes()[1]);
+      assert.equal(picked.length, n - 1);
+      assert.equal(boxes()[0].getAttribute('aria-checked'), 'mixed');
+      assert.equal(boxes().filter((/** @type {any} */ b) => b.getAttribute('aria-checked') === 'true').length, n - 1);
+      v.dispose();
+      return all;
+    };
+    const sorts = { n: 0 };
+    const sort = (/** @type {any} */ r) => (sorts.n++, r.name);
+    assert.ok(run({ fields: { name: { sort } }, defaultOrder: { by: 'name' } }, sorts) <= 2 * n, `rows without ids are not sorted again per row: ${sorts.n}`);
+    const keys = { n: 0 };
+    const idOf = (/** @type {any} */ r) => (keys.n++, r.name);
+    const asked = run({ fields: { name: {} }, idOf }, keys);
+    assert.ok(asked <= 20 * n, `each row's key is asked a bounded number of times: ${asked}`);
+  });
+
   it('paginates rows it holds, and says so in the footer', () => {
     /** @type {number[]} */
     const pages = [];
