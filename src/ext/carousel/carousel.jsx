@@ -391,16 +391,13 @@ export function Carousel(props) {
     let index = nearest(geo, projected);
     const n = geo.stops.length;
     const step = (/** @type {number} */ i) => (geo.loop ? wrap(i, n) : Math.max(0, Math.min(n - 1, i)));
-    const direction = now < d.start ? -1 : now > d.start ? 1 : 0;
-    if (read(props.fling) !== true) {
-      // At most one stop per release, without fling.
-      const back = step(d.stop - 1);
-      const on = step(d.stop + 1);
-      if (index !== d.stop && index !== back && index !== on) index = direction < 0 ? back : on;
-    }
+    // In a loop the stop it left is its copy nearest where the drag took the strip.
+    const copy = (/** @type {number} */ i, /** @type {number} */ at) => (geo.loop ? geo.stops[i] + Math.round((at - geo.stops[i]) / geo.period) * geo.period : geo.stops[i]);
+    // At most one stop per release, without fling: to the side it goes, as in a loop of three two on is also one back.
+    if (read(props.fling) !== true && index !== d.stop) index = step(d.stop + (projected < copy(d.stop, d.start) ? -1 : 1));
     if (index === d.stop && Math.abs(speed) > FLICK) index = step(d.stop + (speed / d.px < 0 ? 1 : -1));
-    // In a loop the goal is the copy of its stop nearest where the strip is.
-    const to = geo.loop ? geo.stops[index] + Math.round((now - geo.stops[index]) / geo.period) * geo.period : geo.stops[index];
+    // The goal: in a loop, the copy of its stop nearest where the strip is.
+    const to = copy(index, now);
     select(index);
     position.to(to, duration(), () => $write(moving, false), 'ease-out');
   };

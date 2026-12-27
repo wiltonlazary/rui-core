@@ -392,6 +392,40 @@ describe('Carousel on the DOM and on Skia', () => {
     dispose();
   });
 
+  it('goes one stop on a fast release in a loop of three, either way, and back when caught on its way', () => {
+    const clock = manualClock();
+    const c = stores();
+    const view = () => (
+      <Clock value={clock}>
+        <Rui>
+          <Carousel loop height={120} controls={false} store={c.make()}>
+            {['one', 'two', 'three'].map(t => (
+              <Carousel.Slide>
+                <Text>{t}</Text>
+              </Carousel.Slide>
+            ))}
+          </Carousel>
+        </Rui>
+      </Clock>
+    );
+    const { dom, skia, dispose } = both(view);
+    clock.advance(16);
+    // 260 of a slide's 480 px in 100 ms: its speed alone would carry it past the next slide.
+    drag(dom, skia, clock, [[400, 60], [340, 60], [270, 60], [205, 60], [140, 60]], 25);
+    assert.deepEqual(c.list.map(x => x.selected()), [1, 1], 'forward: the next, not the one after');
+    clock.advance(400);
+    assert.deepEqual(c.list.map(x => x.offset()), [1, 1]);
+    drag(dom, skia, clock, [[140, 60], [205, 60], [270, 60], [340, 60], [400, 60]], 25);
+    assert.deepEqual(c.list.map(x => x.selected()), [0, 0], 'back: the one before');
+    clock.advance(400);
+    // Caught early on its way to the second and let go slowly: the nearest, the first.
+    for (const x of c.list) x.next();
+    clock.advance(16);
+    drag(dom, skia, clock, [[400, 60], [396, 60], [392, 60], [392, 60]], 200);
+    assert.deepEqual(c.list.map(x => x.selected()), [0, 0], 'caught on its way: back where it is nearest');
+    dispose();
+  });
+
   it('with glide rests where the drag leaves it, selecting the nearest stop', () => {
     const clock = manualClock();
     const c = stores();
