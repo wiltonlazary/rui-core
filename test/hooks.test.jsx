@@ -478,6 +478,61 @@ describe('platform hooks', () => {
     assert.equal(now(tab.value), 3, 'session storage in memory here (node has none)');
   });
 
+  it('$localStorage and $sessionStorage keep what a full storage refuses, for every hook on the key', () => {
+    const g = /** @type {any} */ (globalThis);
+    /** A storage that takes nothing new while `full`. */
+    const small = () => {
+      const store = memory();
+      const { setItem } = store;
+      const out = { ...store, full: true, map: store.map };
+      out.setItem = (k, v) => {
+        if (out.full) throw new Error('QuotaExceededError');
+        setItem(k, v);
+      };
+      return out;
+    };
+    /** @param {ReturnType<typeof small>} store @param {string} at its key there @param {() => any} hook */
+    const check = (store, at, hook) => {
+      store.map.set(at, '"light"');
+      const [a, b] = [hook(), hook()];
+      assert.equal(now(a.value), 'light');
+      a.set('dark');
+      assert.deepEqual([now(a.value), now(b.value)], ['dark', 'dark'], 'both hooks have it');
+      assert.equal(now(hook().value), 'dark', 'so has one made later');
+      assert.equal(store.map.get(at), '"light"', 'the storage keeps what it had');
+      a.set((/** @type {string} */ v) => `${v}er`);
+      assert.equal(now(b.value), 'darker');
+      store.full = false;
+      a.set('blue');
+      assert.deepEqual([now(b.value), store.map.get(at)], ['blue', '"blue"'], 'room again: it is stored');
+      store.full = true;
+      a.set('red');
+      a.remove();
+      assert.deepEqual([now(b.value), store.map.has(at)], ['none', false], 'removed, nothing kept is left');
+    };
+    for (const [kind, $hook] of /** @type {[string, any][]} */ ([['localStorage', $localStorage], ['sessionStorage', $sessionStorage]])) {
+      const saved = Object.getOwnPropertyDescriptor(g, kind);
+      const store = small();
+      Object.defineProperty(g, kind, { value: store, configurable: true, writable: true });
+      try {
+        check(store, 'mode', () => $hook(R, { key: 'mode', fallback: 'none' }));
+      } finally {
+        if (saved) Object.defineProperty(g, kind, saved);
+        else delete g[kind];
+      }
+    }
+    // An application root's own Storage: the same, and a write from elsewhere (another tab) wins over what was kept.
+    const store = small();
+    const shelf = new Shelf(R, /** @type {any} */ (store));
+    $provide(R, Storage, shelf, () => check(store, 'ren:hooks:mode', () => $localStorage(R, { key: 'mode', fallback: 'none' })));
+    const mode = $provide(R, Storage, shelf, () => $localStorage(R, { key: 'mode', fallback: 'none' }));
+    mode.set('dark');
+    assert.equal(now(mode.value), 'dark');
+    store.map.set('ren:hooks:mode', '"green"');
+    shelf.receive('mode', '"green"', false);
+    assert.equal(now(mode.value), 'green', 'another tab stored one since');
+  });
+
   it('$clipboard copies through navigator.clipboard, or fails into error', async () => {
     mock.timers.enable({ apis: ['setTimeout'] });
     try {

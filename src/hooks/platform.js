@@ -67,6 +67,51 @@ function versionOf(R, key) {
   return v;
 }
 
+/** Per root, per storage, per key: the text the storage refused (null: a removal), over the text it held then. @type {WeakMap<Root, Map<string, { text: string | null, over: string | null }>>} */
+const refusals = new WeakMap();
+
+/**
+ * A place whose storage may refuse (full, or blocked): what it refuses is
+ * kept in this root's memory, for every hook on the key, until the storage
+ * takes a value again or its own changes (another tab stored one).
+ * @param {Root} R @param {string} kind @param {Place} place @returns {Place}
+ */
+function keeping(R, kind, place) {
+  const kept = refusals.get(R) ?? new Map();
+  refusals.set(R, kept);
+  /** @param {string} key */
+  const held = key => {
+    try {
+      return place.get(key);
+    } catch {
+      return null;
+    }
+  };
+  /** @param {string} key @param {string | null} text @param {() => void} act */
+  const put = (key, text, act) => {
+    const at = `${kind}:${key}`;
+    try {
+      act();
+      kept.delete(at);
+    } catch {
+      kept.set(at, { text, over: $untrack(R, () => held(key)) });
+    }
+  };
+  return {
+    get: key => {
+      const now = held(key);
+      const refused = kept.get(`${kind}:${key}`);
+      if (refused === undefined) return now;
+      if (refused.over === now) return refused.text;
+      kept.delete(`${kind}:${key}`);
+      return now;
+    },
+    set: (key, value) => put(key, value, () => place.set(key, value)),
+    remove: key => put(key, null, () => place.remove(key)),
+    tracked: place.tracked,
+  };
+}
+
 /**
  * Where `kind` storage is for this root: the application root's Storage
  * (keys `ren:<id>:<key>`, followed across tabs and threads) for local
@@ -78,7 +123,7 @@ function versionOf(R, key) {
 function placeOf(R, kind) {
   const shelf = /** @type {import('ren-core').Shelf | null} */ ($lookup(R, Storage));
   if (kind === 'localStorage' && shelf != null)
-    return { get: key => shelf.get(key), set: (key, value) => shelf.set(key, value), remove: key => shelf.remove(key), tracked: true };
+    return keeping(R, kind, { get: key => shelf.get(key), set: (key, value) => shelf.set(key, value), remove: key => shelf.remove(key), tracked: true });
   const prefix = shelf != null ? `ren:${R.id}:` : '';
   const backing = platform(kind);
   if (backing === null) {
@@ -87,30 +132,7 @@ function placeOf(R, kind) {
     memories.set(R, memory);
     return { get: key => memory.get(`${kind}:${key}`) ?? null, set: (key, value) => void memory.set(`${kind}:${key}`, value), remove: key => void memory.delete(`${kind}:${key}`), tracked: false };
   }
-  return {
-    get: key => {
-      try {
-        return backing.getItem(prefix + key);
-      } catch {
-        return null;
-      }
-    },
-    set: (key, value) => {
-      try {
-        backing.setItem(prefix + key, value);
-      } catch {
-        // A full or blocked storage keeps the value in the node only.
-      }
-    },
-    remove: key => {
-      try {
-        backing.removeItem(prefix + key);
-      } catch {
-        // As above.
-      }
-    },
-    tracked: false,
-  };
+  return keeping(R, kind, { get: key => backing.getItem(prefix + key), set: (key, value) => backing.setItem(prefix + key, value), remove: key => backing.removeItem(prefix + key), tracked: false });
 }
 
 /** @type {WeakMap<Root, Map<string, string>>} */
@@ -158,7 +180,8 @@ function stored(args, kind) {
  * removal. Inside an application root it is the root's Storage (keys
  * `ren:<id>:<key>`, so roots never share them; views follow writes from other
  * tabs and the worker); otherwise the platform's `localStorage`, else
- * memory. Hooks on the same key in one root agree.
+ * memory. Hooks on the same key in one root agree. What a full or blocked
+ * storage refuses is kept in memory for as long as the root lives.
  * @template T
  * @overload
  * @param {Root} root @param {StorageOptions<T>} options

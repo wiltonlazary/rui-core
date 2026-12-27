@@ -609,6 +609,9 @@ focus: a ScrollBox at -1 is a skip link's target, focused by its ref's
   outside a view) keep inert defaults where the platform lacks them (node,
   a worker).
 - `$localStorage` uses the application root's `Storage` where there is one.
+  What a full or blocked storage refuses is kept in memory while the root
+  lives, for every hook on the key (as `$sessionStorage`'s), until the
+  storage takes a value or another tab stores one.
 - `$form(R, { values, rules, validateOn, transform, keyed })`: values in
   a `$store`, paths `'a.b.0.c'`, `rules` by field or a schema function,
   validation on change or blur (`validateOn: { change, blur }`),
