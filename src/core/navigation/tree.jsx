@@ -15,6 +15,7 @@ import { $follow } from '../misc/tween.js';
 import { MOTION } from '../../theme/motion.js';
 import { textual } from '../feedback/feedback.jsx';
 import { DECOR, state } from '../../theme/meaning.js';
+import { alongRow } from '../flow.jsx';
 
 /**
  * @typedef {object} TreeItem
@@ -183,7 +184,8 @@ export function Tree(props) {
       const shown = visible(data(), tree.isExpanded);
       const at = shown.findIndex(v => v.item.value === item.value);
       let to = /** @type {string | null | undefined} */ (undefined);
-      switch (e.key) {
+      // The arrow that points into the row opens, the other closes.
+      switch (alongRow(e.key, () => nodes.get(item.value))) {
         case 'ArrowDown':
           to = shown[at + 1]?.item.value;
           break;

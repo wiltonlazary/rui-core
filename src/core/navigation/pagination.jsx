@@ -12,6 +12,7 @@ import { $navValue } from './state.js';
 import { pageItems } from '../../hooks/state.js';
 import { DECOR, flag } from '../../theme/meaning.js';
 import { labelsIn } from '../../theme/labels.js';
+import { alongRow } from '../flow.jsx';
 
 /**
  * Page controls: `total` pages, `value` (a value, an accessor or a signal)
@@ -81,8 +82,8 @@ export function Pagination(props) {
       ...(muted ? { opacity: theme.opacity.disabled } : { hover: { background: own.hover } }),
     };
   };
-  const keys = (/** @type {{ key: string, preventDefault?: () => void }} */ e) => {
-    const k = e.key;
+  const keys = (/** @type {{ key: string, currentTarget?: any, preventDefault?: () => void }} */ e) => {
+    const k = alongRow(e.key, () => e.currentTarget);
     const to = k === 'ArrowRight' ? current() + 1 : k === 'ArrowLeft' ? current() - 1 : k === 'Home' ? 1 : k === 'End' ? total() : 0;
     if (to === 0) return;
     e.preventDefault?.();

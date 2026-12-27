@@ -715,7 +715,8 @@ describe('rui-core choices on the DOM and on Skia', () => {
     press(dom, skia, 'banana');
     press(dom, skia, 'Cherry');
     assert.deepEqual(s.get(), ['banana', 'banana']);
-    const indicator = () => dom.nodes('View').find((/** @type {any} */ n) => n.style.position === 'absolute').style.left;
+    // The indicator stands in a row after the room of the segments before it.
+    const indicator = () => dom.nodes('View').find((/** @type {any} */ n) => n.style.position === 'absolute').firstElementChild.style.width;
     assert.equal(indicator(), '0%');
     clock.advance(400);
     assert.equal(parseFloat(indicator()).toFixed(3), (100 / 3).toFixed(3), 'slid to the second third');
@@ -754,7 +755,7 @@ describe('rui-core choices on the DOM and on Skia', () => {
       }),
     );
     clock.advance(400);
-    const [thumb1, indicator] = absolute().map((/** @type {any} */ n) => n.style.left);
+    const [thumb1, indicator] = absolute().map((/** @type {any} */ n, /** @type {number} */ i) => (i === 0 ? n.style.left : n.firstElementChild.style.width));
     assert.ok(parseFloat(thumb1) > thumb0, 'the thumb slid on the DOM');
     assert.ok(skiaThumb() > s0, 'and on Skia');
     assert.equal(indicator, '50%', 'the indicator slid to the second half');
@@ -925,7 +926,7 @@ describe('rui-core choices on the DOM and on Skia', () => {
     const widths = segments.map(c => box(c)[1]);
     assert.ok(Math.max(...widths) - Math.min(...widths) <= 1, `Skia: equal segments (${widths})`);
     assert.ok(box(grid)[1] <= 150, 'inside the narrow parent');
-    const indicator = grid.parent.first;
+    const indicator = grid.parent.first.first.next;
     for (const [a, b] of box(indicator).map((v, k) => [v, box(segments[1])[k]])) assert.ok(Math.abs(a - b) <= 1, `Skia: the indicator over the checked segment (${box(indicator)} vs ${box(segments[1])})`);
     // The DOM: the same equal tracks and ellipsis Labels, which the browser lays out as Skia does.
     const tracks = dom.nodes('View').find((/** @type {any} */ n) => n.style.display === 'grid');
@@ -999,8 +1000,8 @@ describe('rui-core choices on the DOM and on Skia', () => {
     const [quick, calm] = thumbs().map((/** @type {any} */ n) => parseFloat(n.style.left));
     assert.ok(calm < quick, 'calm (300 ms) is still on its way when quick (110 ms, the default) has arrived');
     assert.deepEqual(thumbs().map((/** @type {any} */ n) => n.style.borderTopWidth), ['0px', '0px'], 'a checked thumb: no hairline, the filled track frames it');
-    const indicator = dom.nodes('View').find((/** @type {any} */ n) => n.style.position === 'absolute' && n.style.left.endsWith('%'));
-    assert.equal(indicator.style.left, '50%', 'the quick preset: there within 128 ms');
+    const before = dom.nodes('View').find((/** @type {any} */ n) => n.parentElement.style.position === 'absolute' && n.style.width.endsWith('%'));
+    assert.equal(before.style.width, '50%', 'the quick preset: there within 128 ms');
     // An 18 px box: the check `ratios.icon` of it (11), the radio's dot `ratios.mark` (5).
     const shapes = dom.nodes('Shape').map((/** @type {any} */ n) => [n.style.width, n.style.height]);
     assert.ok(shapes.some(([w, h]) => w === '11px' && h === '11px'), 'the check mark');

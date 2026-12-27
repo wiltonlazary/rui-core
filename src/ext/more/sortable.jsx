@@ -16,6 +16,7 @@ import { handOn } from '../../core/ref.js';
 import { dragger, pointOf, boxOf, clamp } from './shared.js';
 import { DECOR, UNSEEN, flag, state, $uid } from '../../theme/meaning.js';
 import { labelsIn } from '../../theme/labels.js';
+import { alongRow, mirrored } from '../../core/flow.jsx';
 
 /**
  * An item's row, as its list knows it.
@@ -106,8 +107,10 @@ export function Sortable(props) {
   /** Whether the pointer is where a release gives the move up. */
   let lost = false;
   let gone = false;
+  /** 1, or -1 for a list that runs right to left, as the move found it: places grow along the list. */
+  let way = 1;
   /** A box along the list and across it. @param {{ x: number, y: number, width: number, height: number }} b */
-  const along = b => (vertical() ? { start: b.y, size: b.height, cross: b.x, across: b.width } : { start: b.x, size: b.width, cross: b.y, across: b.height });
+  const along = b => (vertical() ? { start: b.y, size: b.height, cross: b.x, across: b.width } : { start: way < 0 ? -(b.x + b.width) : b.x, size: b.width, cross: b.y, across: b.height });
   /** How far the taken item sits from its place once at `to`. @param {number} from @param {number} to */
   const slot = (from, to) => {
     const b = /** @type {NonNullable<typeof taken>} */ (taken).boxes;
@@ -138,6 +141,7 @@ export function Sortable(props) {
     const ordered = [...rows].sort((a, b) => $untrack(R, a.index) - $untrack(R, b.index));
     const from = ordered.indexOf(row);
     if (from < 0 || ordered.length !== list.length) return false;
+    way = !vertical() && mirrored(ordered.map(r => r.node)) ? -1 : 1;
     const boxes = ordered.map(r => {
       const b = along(boxOf(r.node));
       return { start: b.start, size: b.size };
@@ -186,17 +190,17 @@ export function Sortable(props) {
     if (m === null || t === null || m.keys) return;
     const box = along(boxOf(root));
     const p = pointOf(e);
-    const at = vertical() ? { main: p.y, cross: p.x } : { main: p.x, cross: p.y };
+    const at = vertical() ? { main: p.y, cross: p.x } : { main: way * p.x, cross: p.y };
     // Further from the list than the item is long, the move would be given up: the others show their places.
     const far = t.boxes[m.from].size;
     const outside = at.main < box.start - far || at.main > box.start + box.size + far || at.cross < box.cross - far || at.cross > box.cross + box.across + far;
-    const delta = (vertical() ? dy : dx) + (t.origin - box.start);
+    const delta = (vertical() ? dy : way * dx) + (t.origin - box.start);
     const center = t.boxes[m.from].start + t.boxes[m.from].size / 2 + delta;
     let to = 0;
     for (let j = 0; j < t.boxes.length; j++) if (j !== m.from && t.boxes[j].start + t.boxes[j].size / 2 < center) to++;
     if (outside) to = m.from;
     if (to !== m.to) say(labelsIn().sortablePlace(to + 1, t.boxes.length));
-    $write(move, { from: m.from, to, delta, keys: false });
+    $write(move, { from: m.from, to, delta: way * delta, keys: false });
     lost = outside;
   };
   const pointer = dragger({
@@ -231,9 +235,9 @@ export function Sortable(props) {
       const m = /** @type {SortableMove | null} */ ($read(move));
       if (m === null || taken === null) return 0;
       const i = row.index();
-      if (i === m.from) return m.keys ? slot(m.from, m.to) : m.delta;
-      if (m.from < m.to && i > m.from && i <= m.to) return -taken.span;
-      if (m.to < m.from && i >= m.to && i < m.from) return taken.span;
+      if (i === m.from) return m.keys ? way * slot(m.from, m.to) : m.delta;
+      if (m.from < m.to && i > m.from && i <= m.to) return way * -taken.span;
+      if (m.to < m.from && i >= m.to && i < m.from) return way * taken.span;
       return 0;
     },
     down(row, e) {
@@ -249,8 +253,8 @@ export function Sortable(props) {
     abort,
     cancel: e => void (mine(e) && abort()),
     key(row, e) {
-      const k = keyOf(e);
       const m = now();
+      const k = vertical() || m === null ? keyOf(e) : alongRow(keyOf(e), () => [...rows].sort((a, b) => $untrack(R, a.index) - $untrack(R, b.index)).map(r => r.node));
       if (m === null) {
         if (k !== ' ' && k !== 'Enter') return;
         prevent(e);

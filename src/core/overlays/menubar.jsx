@@ -14,6 +14,7 @@ import { $controlled, focus, keyOf, prevent, handled } from './shared.jsx';
 import { $nextFrame } from '../misc/tween.js';
 import { inShownOrder } from '../shown.js';
 import { pass } from '../layout/layout.jsx';
+import { alongRow } from '../flow.jsx';
 
 /**
  * A menu's place in the bar.
@@ -59,6 +60,8 @@ function $bar(props) {
     if (to >= 0 && to < n) return to;
     return loop() ? (to + n) % n : from;
   };
+  /** 1 for the arrow that points to the bar's end, -1 to its start. @param {string} key */
+  const toward = key => (alongRow(key, () => entries.map(e => e.trigger)) === 'ArrowRight' ? 1 : -1);
   /** Opens entry `i`, the focus on its first or last item once it is laid out. @param {number} i @param {'Home' | 'End'} [where] */
   const show = (i, where = 'Home') => {
     // The entry, not its index: a re-sort may run before the frame.
@@ -126,7 +129,7 @@ function $bar(props) {
             /** ArrowLeft or ArrowRight inside the menu: the neighbor opens, the focus on its first item. @param {string} key */
             step(key) {
               const i = entries.indexOf(entry);
-              const to = beside(i, key === 'ArrowRight' ? 1 : -1);
+              const to = beside(i, toward(key));
               if (to === i) return false;
               show(to);
               return true;
@@ -155,7 +158,7 @@ function $bar(props) {
       const n = entries.length;
       if (key === 'ArrowRight' || key === 'ArrowLeft' || key === 'Home' || key === 'End') {
         prevent(e);
-        reach(key === 'Home' ? 0 : key === 'End' ? n - 1 : beside(i, key === 'ArrowRight' ? 1 : -1));
+        reach(key === 'Home' ? 0 : key === 'End' ? n - 1 : beside(i, toward(key)));
       } else if (key === 'ArrowDown' || key === 'Enter' || key === ' ' || key === 'ArrowUp') {
         prevent(e);
         show(i, key === 'ArrowUp' ? 'End' : 'Home');

@@ -22,6 +22,8 @@ import {
 } from './arith.js';
 import { $settings, $dateValue, daySize, fontOf, cellStyle, TodayDot } from './shared.jsx';
 import { DECOR, flag, state as aria } from '../../theme/meaning.js';
+import { alongRow } from '../../core/flow.jsx';
+import { parentOf } from '../../core/shown.js';
 
 /** @typedef {import('./arith.js').CalendarView} CalendarView */
 /** @typedef {import('./shared.jsx').CellState} CellState */
@@ -259,7 +261,7 @@ export function Calendar(props) {
   };
   /** The date a key moves to from `d` on view `l`, with the step to skip disabled ones. @returns {[string, number] | null} */
   const keyGoal = (/** @type {CalendarView} */ l, /** @type {string} */ d, /** @type {any} */ e) => {
-    const k = e.key;
+    const k = alongRow(e.key, () => parentOf(e.currentTarget));
     const fdow = settings.weekStart();
     if (l === 'month') {
       if (k === 'ArrowLeft') return [addDays(d, -1), -1];
@@ -806,7 +808,7 @@ export function DayStrip(props) {
     const cell = { view: 'month', date, shown: () => true, node: null };
     cells.add(cell);
     const keys = (/** @type {any} */ e) => {
-      const k = e.key;
+      const k = alongRow(e.key, () => parentOf(cell.node));
       if (pressKey(k)) {
         e.preventDefault?.();
         press();

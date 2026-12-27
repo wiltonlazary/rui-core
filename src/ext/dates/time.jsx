@@ -19,6 +19,7 @@ import { handled } from '../../core/overlays/shared.jsx';
 import { $breakpoints } from '../../theme/breakpoints.js';
 import { $ui } from '../../theme/theme.jsx';
 import { labelsIn } from '../../theme/labels.js';
+import { alongRow } from '../../core/flow.jsx';
 
 /** An empty digit: a middle dot, so an unset segment reads as a blank slot, not a dash or a minus. */
 const DOT = '\u00b7';
@@ -225,7 +226,7 @@ export function TimePicker(props) {
   };
   const keys = (/** @type {Segment} */ seg) => (/** @type {any} */ e) => {
     if (disabled()) return;
-    const k = String(e.key);
+    const k = alongRow(String(e.key), () => shown().map(s => nodes[s.name]));
     const p = parts();
     const [lo, hi] = seg.range();
     const cur = seg.get(p);
@@ -527,7 +528,7 @@ export function TimeSlots(props) {
     const extra = () => props.timeOf?.(time()) ?? {};
     const state = () => ({ selected: same(time(), value.get()), disabled: off(time()), ...extra() });
     const keys = (/** @type {any} */ e) => {
-      const k = e.key;
+      const k = alongRow(e.key, () => data().map(t => nodes.get(t)));
       const cols = $untrack(R, columns);
       if (k === 'Enter' || k === ' ') {
         e.preventDefault?.();

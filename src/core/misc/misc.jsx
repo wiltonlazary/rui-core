@@ -15,6 +15,7 @@ import { $barRoom } from '../../ext/more/shared.js';
 import { DECOR } from '../../theme/meaning.js';
 import { $reducedMotion } from '../../hooks/platform.js';
 import { labelsIn } from '../../theme/labels.js';
+import { $flow, mirrored } from '../flow.jsx';
 
 /**
  * A line between content: `orientation` (horizontal or vertical), `size`
@@ -216,11 +217,11 @@ function ScrollBoxFit(props) {
 ScrollBox.Fit = ScrollBoxFit;
 
 
-/** A chevron pointing left (-1) or right (1). @param {{ side: number, size: () => number, color: () => string }} props */
+/** A chevron pointing left (-1) or right (1). @param {{ side: () => number, size: () => number, color: () => string }} props */
 function Arrow(props) {
   const shapes = () => {
     const s = props.size();
-    const k = props.side * s * 0.15; // geometry: the chevron's half-width, a share of its box
+    const k = props.side() * s * 0.15; // geometry: the chevron's half-width, a share of its box
     return [{ kind: 'path', points: [s / 2 - k, s * 0.25, s / 2 + k, s / 2, s / 2 - k, s * 0.75], stroke: 1.5, color: props.color() }];
   };
   return <Shape shapes={shapes} style={() => ({ width: props.size(), height: props.size() })} />;
@@ -246,7 +247,8 @@ export function ScrollRow(props) {
   const R = $active();
   const ui = $ui();
   const offset = $tween(0);
-  /** The Scroll's scrollLeft, and how far it can go. */
+  const flow = $flow();
+  /** How far it is scrolled from its start (its scrollLeft, below 0 right to left), and how far it can go. */
   const at = $signal(R, 0);
   const max = $signal(R, 0);
   /** @type {any} */
@@ -258,12 +260,13 @@ export function ScrollRow(props) {
   let driving = false;
   const sync = () => {
     if (viewport == null) return;
+    flow.measure();
     $write(max, Math.max(0, (viewport.scrollWidth ?? 0) - (viewport.clientWidth ?? 0)));
-    $write(at, viewport.scrollLeft ?? 0);
+    $write(at, Math.abs(viewport.scrollLeft ?? 0));
   };
   const place = (/** @type {number} */ x) => {
     if (viewport == null) return;
-    viewport.scrollLeft = x;
+    viewport.scrollLeft = $untrack(R, flow.rtl) ? -x : x;
     sync();
   };
   $watch(R, () => $read(offset.value), x => {
@@ -295,7 +298,7 @@ export function ScrollRow(props) {
       position: 'absolute',
       top: 0,
       bottom: 0,
-      ...(side < 0 ? { left: 0 } : { right: 0 }),
+      ...(side < 0 !== flow.rtl() ? { left: 0 } : { right: 0 }),
       width: size(),
       align: 'center',
       justify: 'center',
@@ -307,7 +310,7 @@ export function ScrollRow(props) {
     return () =>
       shown() ? (
         <View {...{ label: () => (side < 0 ? labelsIn().scrollBack : labelsIn().scrollForward) }} onPress={() => step(side)} style={style}>
-          {icon ?? <Arrow side={side} size={() => size() * ui.theme().ratios.icon} color={() => String(ink().color)} />}
+          {icon ?? <Arrow side={() => (flow.rtl() ? -side : side)} size={() => size() * ui.theme().ratios.icon} color={() => String(ink().color)} />}
         </View>
       ) : null;
   };
@@ -324,7 +327,8 @@ export function ScrollRow(props) {
     onPointerMove(/** @type {any} */ e) {
       if (from < 0) return;
       driving = false;
-      place(start - ((e.clientX ?? e.x) - from));
+      const by = (e.clientX ?? e.x) - from;
+      place(start - ($untrack(R, flow.rtl) ? -by : by));
     },
     onPointerUp() {
       from = -1;
@@ -376,6 +380,7 @@ export function ScrollRow(props) {
       </Scroll>
       {control(-1)}
       {control(1)}
+      {flow.probe()}
     </View>
   );
 }
@@ -404,22 +409,30 @@ export function Marquee(props) {
   let paused = false;
   /** The first copy's box, measured once laid out and again as it resizes (its content changing). @type {{ width: number, height: number } | null} */
   let box = null;
+  /** The strip, and whether its copies run right to left (measured with the box): it moves toward its start either way. @type {any} */
+  let strip = null;
+  let turned = false;
   let last = -1;
   let traveled = 0;
   const gap = styled({}, theme => ({ gap: spacing(theme, read(props.gap), 'lg') }));
+  const measured = (/** @type {{ width: number, height: number }} */ b) => {
+    box = { width: b.width, height: b.height };
+    turned = !vertical() && mirrored(strip);
+  };
   $motion(now => {
     if (last >= 0 && !paused && !$untrack(R, () => $read(reduced))) traveled += now - last;
     last = now;
     if (box === null) {
       const b = boxOf(copy);
-      if (b.width > 0 || b.height > 0) box = { width: b.width, height: b.height };
+      if (b.width > 0 || b.height > 0) measured(b);
     }
     // A loop is a copy and a gap along the axis, both read each frame: a new gap or orientation takes at once.
     const length = box === null ? 0 : (vertical() ? box.height : box.width) + Number(gap().gap);
     if (length > 0) {
       const d = read(props.duration) ?? 20000; // cycle: one pass of the strip, a loop, not a transition
       const at = ((traveled / d) * length) % length;
-      $write(offset, read(props.reverse) ? at - length : -at);
+      const by = read(props.reverse) ? at - length : -at;
+      $write(offset, turned ? -by : by);
     }
     return true;
   });
@@ -449,11 +462,11 @@ export function Marquee(props) {
     });
   return (
     <View {...pass(props)} {...hover} style={styled(props, () => ({ overflow: 'hidden', direction: vertical() ? 'column' : 'row' }))}>
-      <View style={track}>
+      <View ref={(/** @type {any} */ n) => (strip = n)} style={track}>
         {() =>
           Array.from({ length: count() }, (_, i) =>
             i === 0 ? (
-              <View ref={(/** @type {any} */ n) => (copy = n)} onResize={(/** @type {{ width: number, height: number }} */ b) => (box = { width: b.width, height: b.height })} style={item}>
+              <View ref={(/** @type {any} */ n) => (copy = n)} onResize={measured} style={item}>
                 {props.children}
               </View>
             ) : (

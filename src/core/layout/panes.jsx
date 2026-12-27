@@ -12,6 +12,7 @@ import { $controlled, keyOf } from '../overlays/shared.jsx';
 import { boxOf, capture, insetsOf } from '../misc/tween.js';
 import { handOn } from '../ref.js';
 import { labelsIn } from '../../theme/labels.js';
+import { alongRow, mirrored } from '../flow.jsx';
 
 /** @typedef {{ min: number, max: number }} Bounds */
 
@@ -176,6 +177,8 @@ export function Panes(props) {
   const commit = sizes => {
     if (sizes !== null) props.onCommit?.(sizes);
   };
+  /** Whether the panes run right to left: the handles' travel grows the other way. */
+  const turned = () => !vertical() && mirrored(root);
   const coord = (/** @type {any} */ e) => Number(vertical() ? (e?.clientY ?? e?.y ?? 0) : (e?.clientX ?? e?.x ?? 0));
   /** The drag: its handle, the pointer's start, the sizes then, px per unit, the sizes it last set. */
   let drag = { at: -1, from: 0, start: /** @type {number[]} */ ([]), scale: 1, last: /** @type {any[] | null} */ (null) };
@@ -217,7 +220,7 @@ export function Panes(props) {
       };
     });
     const onKey = (/** @type {any} */ e) => {
-      const k = keyOf(e);
+      const k = vertical() ? keyOf(e) : alongRow(keyOf(e), () => root);
       const less = vertical() ? 'ArrowUp' : 'ArrowLeft';
       const more = vertical() ? 'ArrowDown' : 'ArrowRight';
       if (k !== less && k !== more && k !== 'Home' && k !== 'End') return;
@@ -251,7 +254,7 @@ export function Panes(props) {
           const from = [...$untrack(R, sizes)];
           const total = from.reduce((a, b) => a + b, 0);
           // Percents: a pixel is 100 over the room, or `total` when the list is past 100%.
-          const scale = $untrack(R, percent) ? Math.max(total, 100) / Math.max(1, room()) : 1;
+          const scale = ($untrack(R, percent) ? Math.max(total, 100) / Math.max(1, room()) : 1) * (turned() ? -1 : 1);
           drag = { at: i, from: coord(e), start: from, scale, last: null };
           capture(e);
           e?.preventDefault?.();

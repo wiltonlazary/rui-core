@@ -15,6 +15,7 @@ import { DECOR, flag, state as aria, $uid } from '../../theme/meaning.js';
 import { inShownOrder } from '../shown.js';
 import { handOn } from '../ref.js';
 import { activeOf } from '../overlays/shared.jsx';
+import { alongRow } from '../flow.jsx';
 
 /**
  * @typedef {object} TabEntry
@@ -247,11 +248,12 @@ export function TabsTab(props) {
     // In the order shown: a tab shown later registers last.
     const list = inShownOrder(tabs.tabs).filter(t => !t.disabled());
     if (list.length === 0) return;
+    const key = vertical() ? e.key : alongRow(e.key, () => list.map(t => t.node));
     const at = list.indexOf(entry);
     const loop = read(tabs.props.loop) !== false;
     let next = -1;
-    if (e.key === forth) next = at + 1 < list.length ? at + 1 : loop ? 0 : at;
-    else if (e.key === back) next = at > 0 ? at - 1 : loop ? list.length - 1 : at;
+    if (key === forth) next = at + 1 < list.length ? at + 1 : loop ? 0 : at;
+    else if (key === back) next = at > 0 ? at - 1 : loop ? list.length - 1 : at;
     else if (e.key === 'Home') next = 0;
     else if (e.key === 'End') next = list.length - 1;
     else return;

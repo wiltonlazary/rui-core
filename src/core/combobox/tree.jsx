@@ -8,7 +8,7 @@ import { pageColors } from '../../theme/resolve.js';
 import { $controlled, keyOf, prevent, checkFigures, ActionRow, handled } from '../overlays/shared.jsx';
 import { $combobox } from './store.js';
 import { Combobox, ComboboxTrigger, ComboboxPanel, ComboboxNoMatch, optionLook } from './combobox.jsx';
-import { FieldBox, Outer, Opener, Clear, editStyle, $focused, comboOf, boxPress, editPress } from './field.jsx';
+import { FieldBox, Outer, Opener, Clear, editStyle, $focused, comboOf, boxPress, editPress, boxOfField } from './field.jsx';
 import { state as aria, flag, DECOR, $uid } from '../../theme/meaning.js';
 import { comboboxOf, storeOf, valueStyle } from './select.jsx';
 import { Tag } from './tags.jsx';
@@ -17,6 +17,7 @@ import { Chevron } from '../data/parts.jsx';
 import { labelsIn } from '../../theme/labels.js';
 import { ScrollBox } from '../misc/misc.jsx';
 import { $editMenu } from '../inputs/edit-menu.jsx';
+import { alongRow } from '../flow.jsx';
 
 /**
  * @typedef {object} TreeNode
@@ -197,7 +198,8 @@ export function TreeSelect(props) {
   };
   const onKey = (/** @type {any} */ e) => {
     if (locked()) return;
-    const key = keyOf(e);
+    // The arrow toward the end opens, the other goes back: the field's row tells the way.
+    const key = alongRow(keyOf(e), () => boxOfField(store.trigger()));
     if (!$untrack(R, store.isOpen)) {
       if (key === 'ArrowDown' || key === 'Enter' || (key === ' ' && !searchable())) {
         prevent(e);

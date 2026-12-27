@@ -17,6 +17,7 @@ import { $fieldName, $nameOf } from './field.jsx';
 import { handOn } from '../ref.js';
 import { insetsOf } from '../misc/tween.js';
 import { labelsIn } from '../../theme/labels.js';
+import { alongRow, mirrored } from '../flow.jsx';
 
 /**
  * The horizontal place of a pointer on an item, 0 to 1: across its box, or
@@ -510,7 +511,8 @@ export function Rating(props) {
   let node = null;
   const valueAt = (/** @type {any} */ e) => {
     // The stars sit inside its padding and border.
-    const ratio = ratioAt(node, e, insetsOf($untrack(R, root)));
+    const across = ratioAt(node, e, insetsOf($untrack(R, root)));
+    const ratio = mirrored(node) ? 1 - across : across;
     const f = divisions();
     return clamp(Math.ceil(ratio * count() * f) / f, 1 / f, count());
   };
@@ -538,7 +540,10 @@ export function Rating(props) {
   const star = (/** @type {number} */ i) => (
     <View style={() => ({ width: size(), height: size(), shrink: 0 })}>
       {symbol(i, false)}
-      <View style={() => ({ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${fill(i) * 100}%`, overflow: 'hidden' })}>{symbol(i, true)}</View>
+      {/* A row, so a part of a star fills from its start either way. */}
+      <View style={{ position: 'absolute', inset: 0, direction: 'row' }}>
+        <View style={() => ({ width: `${fill(i) * 100}%`, shrink: 0, overflow: 'hidden' })}>{symbol(i, true)}</View>
+      </View>
     </View>
   );
   const set = (/** @type {number} */ v) => {
@@ -576,7 +581,8 @@ export function Rating(props) {
         const v = model.get();
         // On the divisions grid, never drifting: a whole number of 1/d steps.
         const on = (/** @type {number} */ x) => Math.round(x * d) / d;
-        const next = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? Math.min(count(), on(v + f)) : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? Math.max(0, on(v - f)) : e.key === 'Home' ? f : e.key === 'End' ? count() : -1;
+        const k = alongRow(e.key, () => node);
+        const next = k === 'ArrowRight' || k === 'ArrowUp' ? Math.min(count(), on(v + f)) : k === 'ArrowLeft' || k === 'ArrowDown' ? Math.max(0, on(v - f)) : k === 'Home' ? f : k === 'End' ? count() : -1;
         if (next < 0) return;
         e.preventDefault?.();
         set(next);

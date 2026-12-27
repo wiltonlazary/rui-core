@@ -12,6 +12,7 @@ import { flag, named, state } from '../../theme/meaning.js';
 import { insetOf, disabledLook, sizeOf } from '../inputs/shared.js';
 import { Field, outerOf, invalidOf, $nameOf } from '../inputs/field.jsx';
 import { labelsIn } from '../../theme/labels.js';
+import { parentOf } from '../shown.js';
 
 export { sizeOf };
 
@@ -93,6 +94,9 @@ export function FieldBox(props) {
     </View>
   );
 }
+
+/** A FieldBox's row, from the field in it (its Edit or its Action). @param {any} node */
+export const boxOfField = node => parentOf(parentOf(node));
 
 /** A press of a finger or a pen, as the pointer's `pointerType` says (a mouse's, or one that says nothing, is not). @param {any} e */
 const touched = e => e?.pointerType === 'touch' || e?.pointerType === 'pen';

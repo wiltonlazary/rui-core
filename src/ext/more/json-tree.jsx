@@ -10,6 +10,7 @@ import { pass } from '../../core/layout/layout.jsx';
 import { keyOf } from '../../core/overlays/shared.jsx';
 import { DECOR, state } from '../../theme/meaning.js';
 import { labelsIn } from '../../theme/labels.js';
+import { alongRow } from '../../core/flow.jsx';
 
 /** The type of a JSON value, for its color. @param {any} v @returns {'string' | 'number' | 'boolean' | 'null' | 'array' | 'object' | 'other'} */
 export function jsonType(v) {
@@ -156,7 +157,7 @@ export function JsonTree(props) {
           selected={() => /** @type {boolean} */ (open())}
           onPress={() => toggle(path, depth)}
           onKey={(/** @type {any} */ e) => {
-            const k = keyOf(e);
+            const k = alongRow(keyOf(e), () => e.currentTarget);
             if ((k === 'ArrowRight' && !$untrack(R, () => open())) || (k === 'ArrowLeft' && $untrack(R, () => open()))) {
               e?.preventDefault?.();
               toggle(path, depth);

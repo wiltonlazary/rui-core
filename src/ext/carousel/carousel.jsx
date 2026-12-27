@@ -29,6 +29,7 @@ import { $tween, boxOf, capture } from '../../core/misc/tween.js';
 import { stopsOf, nearest, shiftOf, wrap, sizeOf } from './stops.js';
 import { $reducedMotion } from '../../hooks/platform.js';
 import { labelsIn } from '../../theme/labels.js';
+import { $flow } from '../../core/flow.jsx';
 
 /** @typedef {import('./stops.js').Stops} Stops */
 
@@ -129,6 +130,9 @@ export function Carousel(props) {
   const vertical = () => read(props.orientation) === 'vertical';
   const bp = $breakpoints();
   const gap = () => spacing(ui.theme(), bp.at(read(props.gap), ui.theme()) ?? 0, 'md');
+  const flow = $flow();
+  /** 1, or -1 where the slides run right to left (a row's only): the strip's inset and the pointer's travel are physical. */
+  const way = () => (!vertical() && flow.rtl() ? -1 : 1);
   /** The frame's measured length in px (0 until measured). */
   const measured = $signal(R, 0);
   /** @type {any} */
@@ -226,11 +230,13 @@ export function Carousel(props) {
   const canNext = () => geometry().loop || $read(selected) < geometry().stops.length - 1;
   const canPrev = () => geometry().loop || $read(selected) > 0;
   const next = () => {
+    flow.measure();
     if (!canNext()) return;
     goTo($read(selected) + 1, false, 1);
     props.onNext?.();
   };
   const prev = () => {
+    flow.measure();
     if (!canPrev()) return;
     goTo($read(selected) - 1, false, -1);
     props.onPrevious?.();
@@ -325,11 +331,12 @@ export function Carousel(props) {
   const onPointerDown = (/** @type {any} */ e) => {
     if (read(props.draggable) === false || count === 0) return;
     if (typeof e.button === 'number' && e.button > 0) return;
+    flow.measure();
     const px = scale();
     const start = offset();
     position.to(start, 0);
     const now = clock.now();
-    drag = { from: along(e, vertical()), start, stop: $read(selected), px: px > 0 ? px : 1, last: along(e, vertical()), at: now, speed: 0, held: false };
+    drag = { from: along(e, vertical()), start, stop: $read(selected), px: (px > 0 ? px : 1) * way(), last: along(e, vertical()), at: now, speed: 0, held: false };
   };
   const onPointerMove = (/** @type {any} */ e) => {
     if (drag === null) return;
@@ -391,7 +398,7 @@ export function Carousel(props) {
       const on = step(d.stop + 1);
       if (index !== d.stop && index !== back && index !== on) index = direction < 0 ? back : on;
     }
-    if (index === d.stop && Math.abs(speed) > FLICK) index = step(d.stop + (speed < 0 ? 1 : -1));
+    if (index === d.stop && Math.abs(speed) > FLICK) index = step(d.stop + (speed / d.px < 0 ? 1 : -1));
     // In a loop the goal is the copy of its stop nearest where the strip is.
     const to = geo.loop ? geo.stops[index] + Math.round((now - geo.stops[index]) / geo.period) * geo.period : geo.stops[index];
     select(index);
@@ -400,7 +407,9 @@ export function Carousel(props) {
 
   const onKey = (/** @type {any} */ e) => {
     if (read(props.keys) === false) return;
-    const key = e.key;
+    flow.measure();
+    // The arrows go the way the slides run.
+    const key = way() > 0 ? e.key : e.key === 'ArrowLeft' ? 'ArrowRight' : e.key === 'ArrowRight' ? 'ArrowLeft' : e.key;
     const back = vertical() ? 'ArrowUp' : 'ArrowLeft';
     const forth = vertical() ? 'ArrowDown' : 'ArrowRight';
     if (key !== back && key !== forth) return;
@@ -435,7 +444,7 @@ export function Carousel(props) {
       minHeight: 0,
       ...(v ? { height: length, padding: [g, 0, 0, 0] } : { width: length, padding: [0, 0, 0, g] }),
     };
-    if (geo.loop) out[v ? 'top' : 'left'] = unit(shiftOf(geo, index, shown()));
+    if (geo.loop) out[v ? 'top' : 'left'] = unit(way() * shiftOf(geo, index, shown()));
     return out;
   };
   // A touch across it drags it; along the other axis it scrolls the page (pan-y).
@@ -450,7 +459,7 @@ export function Carousel(props) {
   /** @returns {Record<string, any>} */
   const strip = () => {
     const v = vertical();
-    const o = unit(-shown());
+    const o = unit(way() * -shown());
     return v ? { position: 'relative', direction: 'column', height: '100%', top: o } : { position: 'relative', direction: 'row', left: o };
   };
 
@@ -463,11 +472,10 @@ export function Carousel(props) {
       const o = buttonInset();
       const place = vertical()
         ? { left: '50%', margin: [0, 0, 0, -s / 2], ...(side > 0 ? { bottom: o } : { top: o }) }
-        : { top: '50%', margin: [-s / 2, 0, 0, 0], ...(side > 0 ? { right: o } : { left: o }) };
+        : { top: '50%', margin: [-s / 2, 0, 0, 0], ...(side * way() > 0 ? { right: o } : { left: o }) };
       return { position: 'absolute', zIndex: 1, shadow: shadowOf(ui.theme(), 'sm'), ...place };
     };
     const icon = side > 0 ? props.nextIcon : props.previousIcon;
-    const Glyph = side > 0 ? ForwardIcon : BackIcon;
     return (
       <IconButton
         variant="neutral"
@@ -482,7 +490,11 @@ export function Carousel(props) {
         }}
         style={style}
       >
-        {icon ?? <Glyph size={() => Math.round(buttonSize() * ui.theme().ratios.icon)} orientation={() => (vertical() ? 'vertical' : 'horizontal')} />}
+        {icon ?? (() => {
+          // It points the way it goes.
+          const Glyph = side * way() > 0 ? ForwardIcon : BackIcon;
+          return <Glyph size={() => Math.round(buttonSize() * ui.theme().ratios.icon)} orientation={() => (vertical() ? 'vertical' : 'horizontal')} />;
+        })}
       </IconButton>
     );
   };
@@ -548,6 +560,7 @@ export function Carousel(props) {
         onPointerLeave={() => (hovered = false)}
         onKey={onKey}
       >
+        {flow.probe()}
         <View style={viewport}>
           <View ref={(/** @type {any} */ n) => (frameNode = n)} onResize={resized} style={frame}>
             <View style={strip}>{children}</View>

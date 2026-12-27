@@ -640,6 +640,14 @@ focus: a ScrollBox at -1 is a skip link's target, focused by its ref's
   canvases draw the nearest face they have (100 to 500 regular, 600 to 900
   bold).
 - A press handler is `onPress`, on every renderer.
+- Right to left (ren-core's `dir`, on a component or anywhere above it) the
+  rows mirror, and with them what goes along a row: a drag (Panes, Sortable,
+  Carousel, ScrollRow), a pressed star, the strip of a Carousel or a
+  Marquee, and the arrow keys, which go the way they point. A component
+  reads the way from its layout: when it is laid out, resized or used, so
+  after a live change of `dir` a Carousel resting past its first slide takes
+  its place at its next resize or use. Sliders, Compare, charts, the panels'
+  `left` and `right` sides and a component's own insets stay physical.
 - Hooks are rrx-core operations (`$open`, …).
 
 ## Tests

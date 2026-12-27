@@ -15,6 +15,7 @@ import { Field, invalidOf, $nameOf, $fieldName } from './field.jsx';
 import { chipGroupApi } from './chip-group.js';
 import { DECOR, flag, named } from '../../theme/meaning.js';
 import { activeOf } from '../overlays/shared.jsx';
+import { alongRow } from '../flow.jsx';
 
 /** A radio's dot: `theme.ratios.mark` of its box. @param {import('../../theme/theme.jsx').RuiThemeValue} theme @param {number} box */
 const dotOf = (theme, box) => Math.round(box * theme.ratios.mark);
@@ -664,9 +665,10 @@ export function SegmentedControl(props) {
   // A radio group's keys: the arrows check the next or previous enabled segment (wrapping), Home and End the
   // first and last; the focus follows to the segment then checked.
   const onKey = (/** @type {{ key: string, preventDefault?: () => void }} */ e) => {
-    const forth = e.key === 'ArrowRight' || e.key === 'ArrowDown';
-    const back = e.key === 'ArrowLeft' || e.key === 'ArrowUp';
-    if (!forth && !back && e.key !== 'Home' && e.key !== 'End') return;
+    const key = vertical() ? e.key : alongRow(e.key, () => nodes);
+    const forth = key === 'ArrowRight' || key === 'ArrowDown';
+    const back = key === 'ArrowLeft' || key === 'ArrowUp';
+    if (!forth && !back && key !== 'Home' && key !== 'End') return;
     e.preventDefault?.();
     if (read(props.disabled) || read(props.readOnly)) return;
     const list = items();
@@ -674,7 +676,7 @@ export function SegmentedControl(props) {
     const at = index();
     let to = -1;
     for (let k = 1; k <= n && to < 0; k++) {
-      const j = e.key === 'Home' ? k - 1 : e.key === 'End' ? n - k : forth ? (at + k) % n : (at - k + n) % n;
+      const j = key === 'Home' ? k - 1 : key === 'End' ? n - k : forth ? (at + k) % n : (at - k + n) % n;
       if (!list[j].disabled) to = j;
     }
     if (to < 0 || to === at) return;
@@ -709,15 +711,19 @@ export function SegmentedControl(props) {
     const scheme = ui.scheme();
     const n = Math.max(1, items().length);
     const share = 100 / n;
-    const place = `${share * $read(at)}%`;
     const color = read(props.color);
     return {
-      position: 'absolute',
-      ...(vertical() ? { left: 0, right: 0, top: place, height: `${share}%` } : { top: 0, bottom: 0, left: place, width: `${share}%` }),
+      shrink: 0,
+      ...(vertical() ? { height: `${share}%` } : { width: `${share}%` }),
       radius: radiusOf(theme, read(props.radius)),
       background: color != null ? colorOf(theme, scheme, color) : pageColors(theme, scheme).raised,
       shadow: color != null ? undefined : shadowOf(theme, 'xs'),
     };
+  };
+  /** The segments before the indicator: it stands after them in a row of its own, which mirrors as theirs does. @returns {Record<string, any>} */
+  const before = () => {
+    const place = `${(100 / Math.max(1, items().length)) * $read(at)}%`;
+    return { shrink: 0, ...(vertical() ? { height: place } : { width: place }) };
   };
   /** @returns {Record<string, any>} */
   const grid = () => {
@@ -776,7 +782,10 @@ export function SegmentedControl(props) {
   return (
     <View ref={props.ref} role="radiogroup" {...$nameOf(props, props['aria-label'])} style={root}>
       <View style={() => ({ direction: vertical() ? 'column' : 'row', grow: 1 })}>
-        <View {...DECOR} hidden={() => found() < 0} style={indicator} />
+        <View {...DECOR} hidden={() => found() < 0} style={() => ({ position: 'absolute', inset: 0, direction: vertical() ? 'column' : 'row' })}>
+          <View style={before} />
+          <View style={indicator} />
+        </View>
         <View style={grid}>{() => ((nodes.length = 0), items().map(segment))}</View>
       </View>
     </View>

@@ -3,11 +3,17 @@
 // they registered in (an item shown later registers last).
 
 /** A node's parent on any renderer (the DOM's parentNode, a drawn node's parent). @param {any} n */
-const parentOf = n => n.parentNode ?? n.parent ?? null;
+export const parentOf = n => n?.parentNode ?? n?.parent ?? null;
 /** A node's first child. @param {any} n */
 const firstOf = n => n.firstChild ?? n.first ?? null;
 /** A node's next sibling. @param {any} n */
 const nextOf = n => n.nextSibling ?? n.next ?? null;
+/** A node's children, in tree order. @param {any} n @returns {any[]} */
+export const kidsOf = n => {
+  const out = [];
+  for (let c = firstOf(n); c !== null; c = nextOf(c)) out.push(c);
+  return out;
+};
 
 /**
  * Records in the order their nodes are shown: tree order on every renderer,
@@ -54,8 +60,7 @@ export function inShownOrder(records, nodeOf = (/** @type {any} */ r) => r.node)
     while (stack.length > 0 && rank.size < wanted.size) {
       const at = stack.pop();
       if (wanted.has(at)) rank.set(at, n++);
-      const kids = [];
-      for (let c = firstOf(at); c !== null; c = nextOf(c)) kids.push(c);
+      const kids = kidsOf(at);
       for (let i = kids.length - 1; i >= 0; i--) stack.push(kids[i]);
     }
   }

@@ -10,12 +10,13 @@ import { $controlled, keyOf, prevent, partOf, chevronFigures, ActionRow, handled
 import { DECOR, flag, state, $uid } from '../../theme/meaning.js';
 import { $combobox } from './store.js';
 import { Combobox, ComboboxTrigger, ComboboxPanel, ComboboxNoMatch, OptionCheck, optionLook } from './combobox.jsx';
-import { FieldBox, Outer, Opener, Clear, editStyle, $focused, comboOf, boxPress, editPress } from './field.jsx';
+import { FieldBox, Outer, Opener, Clear, editStyle, $focused, comboOf, boxPress, editPress, boxOfField } from './field.jsx';
 import { comboboxOf, storeOf, valueStyle } from './select.jsx';
 import { parseTree } from './tree.jsx';
 import { labelsIn } from '../../theme/labels.js';
 import { ScrollBox } from '../misc/misc.jsx';
 import { $editMenu } from '../inputs/edit-menu.jsx';
+import { alongRow } from '../flow.jsx';
 
 /** @typedef {import('./tree.jsx').TreeNode} TreeNode */
 
@@ -301,7 +302,8 @@ export function Cascader(props) {
   };
   const onKey = (/** @type {any} */ e) => {
     if (locked()) return;
-    const key = keyOf(e);
+    // The arrow toward the end opens, the other goes back: the field's row tells the way.
+    const key = alongRow(keyOf(e), () => boxOfField(store.trigger()));
     if (!$untrack(R, store.isOpen)) {
       if (key === 'ArrowDown' || key === 'Enter' || (key === ' ' && !searchable())) {
         prevent(e);
