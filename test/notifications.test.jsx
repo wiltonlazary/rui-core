@@ -358,6 +358,40 @@ describe('Notifications', () => {
     dispose();
   });
 
+  it('updated or shown again under the pointer, it stays; its whole time starts once the pointer leaves', () => {
+    const clock = manualClock();
+    const st = stores();
+    const { d, s, flush, dispose } = pair(app(clock, { at: 'top-end' }, () => <st.Grab />));
+    const left = () => st.list.map(x => x.all().length);
+    const advance = (/** @type {number} */ ms) => {
+      clock.advance(ms);
+      flush();
+    };
+    for (const store of st.list) store.show({ id: 'x', title: 'Saving', timeout: false });
+    flush();
+    advance(300);
+    const wrap = d.all('[data-ren="Label"]').find(n => n.textContent === 'Saving').parentElement.parentElement.parentElement;
+    const PointerEvent = /** @type {any} */ (wrap.ownerDocument.defaultView).PointerEvent;
+    wrap.dispatchEvent(new PointerEvent('pointerenter', { bubbles: false }));
+    const box = s.box(s.find('Saving'));
+    s.move(box.x + 2, box.y + 2);
+    for (const store of st.list) store.update({ id: 'x', title: 'Saved', timeout: 500 });
+    flush();
+    advance(2000);
+    assert.deepEqual(left(), [1, 1], 'updated with a time, it waits for the pointer');
+    for (const store of st.list) store.show({ id: 'x', title: 'Saved again', timeout: 500 });
+    flush();
+    advance(2000);
+    assert.deepEqual(left(), [1, 1], 'shown again, it waits for the pointer');
+    wrap.dispatchEvent(new PointerEvent('pointerleave', { bubbles: false }));
+    s.move(2, 350);
+    advance(400);
+    assert.deepEqual(left(), [1, 1], 'its whole time runs from the leave');
+    advance(200);
+    assert.deepEqual(left(), [0, 0]);
+    dispose();
+  });
+
   it('a notification shown as its <Notifications> is built again (a new language) stays once and closes on its time', () => {
     const clock = manualClock();
     const st = stores();

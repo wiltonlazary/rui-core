@@ -181,10 +181,16 @@ function Item(p) {
     const ms = own !== undefined ? own : all !== undefined ? all : 5000;
     return typeof ms === 'number' && ms > 0 ? ms : 0;
   };
+  /** Under the pointer it stays: its whole time runs from the leave. */
+  let hovered = false;
   const arm = () => {
     const ms = $untrack(R, stays);
-    if (ms > 0 && !$untrack(R, p.row).leaving) timer.run(ms, () => p.store.hide(id));
+    if (ms > 0 && !hovered && !$untrack(R, p.row).leaving) timer.run(ms, () => p.store.hide(id));
     else timer.cancel();
+  };
+  const hover = (/** @type {boolean} */ on) => {
+    hovered = on;
+    arm();
   };
   $watch(R, stays, arm);
   // Shown again by its id, it stays its whole time from then.
@@ -214,7 +220,7 @@ function Item(p) {
   });
   const d = p.data;
   return (
-    <View ref={(/** @type {any} */ n) => (node = n)} style={wrap} onPointerEnter={() => timer.cancel()} onPointerLeave={arm}>
+    <View ref={(/** @type {any} */ n) => (node = n)} style={wrap} onPointerEnter={() => hover(true)} onPointerLeave={() => hover(false)}>
       <Notification
         title={() => d().title}
         color={() => d().color}
