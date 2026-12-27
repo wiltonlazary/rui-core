@@ -254,11 +254,16 @@ describe('NavItem', () => {
     const { dom, skia, dispose } = both(view);
     assert.equal(dom.text(), 'Dashboard Overview Settings');
     assert.equal(skia.text(), 'Dashboard Overview Settings');
-    const chevron = () => [dom.nodes('Shape')[0].style.rotate, items(skia, KIND.Shape)[0].style.rotate];
-    assert.deepEqual(chevron(), ['-90deg', -90], 'closed: the chevron turned to the side by the style');
+    /** Where its tip points: its second point against the middle of its square, on both. */
+    const chevron = () => {
+      const half = BASE_THEME.sizes.glyph.sm / 2;
+      const drawn = dom.nodes('Shape')[0].querySelector('path').getAttribute('d').match(/-?[\d.]+/g).map(Number);
+      return [drawn, items(skia, KIND.Shape)[0].shapes[0].points].map(p => [Math.sign(Math.round(p[2] - half)), Math.sign(Math.round(p[3] - half))]);
+    };
+    assert.deepEqual(chevron(), [[1, 0], [1, 0]], 'closed: the chevron points to the row\'s end');
     pressBoth(dom, skia, 'Settings');
     clock.advance(300);
-    assert.deepEqual(chevron(), ['', NaN], 'open: pointing down, not turned');
+    assert.deepEqual(chevron(), [[0, 1], [0, 1]], 'open: it points down');
     assert.equal(dom.text(), 'Dashboard Overview Settings Security Profile');
     assert.equal(skia.text(), 'Dashboard Overview Settings Security Profile');
     const security = skiaAction(skia, 'Security').getBoundingClientRect();
@@ -884,10 +889,11 @@ describe('Outline', () => {
     assert.equal(domAction(dom, 'Intro').getAttribute('aria-current'), null);
     assert.equal(domAction(dom, 'Setup').getAttribute('href'), '#setup', 'a heading with an id links to it');
     // Level 2 sits one md step (16) further in.
-    const pad = (/** @type {string} */ name) => parseFloat(domAction(dom, name).style.paddingLeft);
-    assert.equal(pad('Setup') - pad('Intro'), 16);
-    const left = (/** @type {string} */ name) => skiaAction(skia, name);
-    assert.ok(left('Setup') !== undefined);
+    const lead = (/** @type {string} */ name) => parseFloat(domAction(dom, name).firstElementChild?.firstElementChild?.style.width ?? '0');
+    assert.equal(lead('Setup') - lead('Intro'), 16);
+    const left = (/** @type {string} */ name) => skia.skia.commands().find((/** @type {any[]} */ c) => c[0] === 'text' && c[1] === name)[2];
+    skia.skia.present();
+    assert.equal(Math.round(left('Setup') - left('Intro')), 16, 'on Skia too');
     dispose();
   });
 });
@@ -1041,15 +1047,17 @@ describe('rui\'s own navigation looks', () => {
     const T = BASE_THEME;
     const [inbox, sent] = items(skia, KIND.Action);
     assert.deepEqual([inbox.style.paddingTop, inbox.style.paddingLeft], [T.control.optionPad[0], T.control.optionPad[1]]);
-    assert.deepEqual([inbox.style.borderLeft, sent.style.borderLeft], [T.sizes.divider.md, T.sizes.divider.md], 'the edge is always there, so rows line up');
+    const edgeOf = (/** @type {any} */ row) => row.first.first;
+    assert.deepEqual([edgeOf(inbox).style.width, edgeOf(sent).style.width], [T.sizes.divider.md, T.sizes.divider.md], 'the edge is always there, so rows line up');
     const label = items(skia, KIND.Label).find((/** @type {any} */ l) => l.text === 'Inbox');
     const note = items(skia, KIND.Label).find((/** @type {any} */ l) => l.text === '12 new');
     assert.deepEqual([inbox.style.fontSize, note.style.fontSize], [T.fontSizes.md, T.fontSizes.sm], 'the label at md, its description a step below');
     assert.equal(label.text, 'Inbox');
     const row = domAction(dom, 'Inbox12 new');
     assert.equal(row.style.backgroundColor || 'transparent', 'transparent', 'ghost: no ground when active');
-    assert.notEqual(row.style.borderLeftColor, 'transparent', 'the active row\'s tone edge');
-    assert.equal(domAction(dom, 'Sent').style.borderLeftColor, 'transparent');
+    const edge = (/** @type {any} */ n) => n.firstElementChild.firstElementChild.style.backgroundColor || 'transparent';
+    assert.notEqual(edge(row), 'transparent', 'the active row\'s tone edge');
+    assert.equal(edge(domAction(dom, 'Sent')), 'transparent');
     const muted = dom.nodes('Label').find((/** @type {any} */ n) => n.textContent === '2 saved');
     assert.match(muted.style.color, /rgba\(255, 255, 255, 0\.7\)|#ffffffb3/, 'on the solid fill: its text at opacity.muted');
     dispose();

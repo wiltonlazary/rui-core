@@ -264,7 +264,7 @@ describe('Carousel on the DOM and on Skia', () => {
     assert.deepEqual(changes, [1, 1]);
     // The controls hold the pointer glyphs (shaft, head, tail dot), not a turned chevron.
     const shapes = dom.nodes('Shape').map((/** @type {any} */ s) => [...s.children].map((/** @type {any} */ k) => k.tagName.toLowerCase()).join(','));
-    assert.deepEqual(shapes, ['path,path,ellipse', 'path,path,ellipse']);
+    assert.deepEqual(shapes, Array(2).fill('path,path,ellipse,path,path,ellipse'), 'each and its mirror image');
     assert.ok(dom.nodes('Shape').every((/** @type {any} */ s) => !/rotate/.test(s.style.transform ?? '')), 'drawn, not turned');
     dispose();
   });

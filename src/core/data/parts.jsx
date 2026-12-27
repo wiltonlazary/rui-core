@@ -6,6 +6,7 @@
 import { Lazy, Shape, read } from 'ren-core';
 import { $ui } from '../../theme/theme.jsx';
 import { tables } from '../../own.js';
+import { Onward, turned } from '../flow.jsx';
 
 /** Whether a part prop is its options object (not a node, `true` or `false`). @param {any} v @returns {v is Record<string, any>} */
 export const partOptions = v => v !== null && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype;
@@ -35,6 +36,7 @@ const POINTS = tables({
   down: { v: [0.25, 0.35, 0.5, 0.65, 0.75, 0.35], sweep: 180 },
   end: { v: [0.35, 0.25, 0.65, 0.5, 0.35, 0.75], sweep: 90 },
   start: { v: [0.65, 0.25, 0.35, 0.5, 0.65, 0.75], sweep: -90 },
+  over: { v: [0.35, 0.25, 0.65, 0.5, 0.35, 0.75], sweep: 90 },
 });
 
 /**
@@ -42,13 +44,23 @@ const POINTS = tables({
  * drawing turned by the style's `rotate` as `open` goes from 0 to 1.
  * `point`: where it points at rest; `down` (the default) turns 180 degrees
  * to point up, `end` turns 90 degrees clockwise and `start` 90 degrees
- * counterclockwise, both to point down.
- * @param {{ size?: any, color?: any, open?: () => number, stroke?: number, point?: any }} props (point: 'down', 'end' or 'start', or a function of one)
+ * counterclockwise, both to point down. `end` and `start` are the row's:
+ * they mirror with it (drawn turned, not turned by the style); `over` points
+ * right in any row.
+ * @param {{ size?: any, color?: any, open?: () => number, stroke?: number, point?: any }} props (point: 'down', 'end', 'start' or 'over', or a function of 'end' and 'start')
  */
 export function Chevron(props) {
   const ui = $ui();
   const side = () => read(props.size) ?? ui.theme().sizes.glyph.md;
-  const at = () => POINTS[/** @type {'down' | 'end' | 'start'} */ (read(props.point) ?? 'down')];
+  const at = () => POINTS[/** @type {'down' | 'end' | 'start' | 'over'} */ (read(props.point) ?? 'down')];
+  if (props.point !== undefined && props.point !== 'down' && props.point !== 'over') {
+    const drawn = () => {
+      const s = side();
+      const { v, sweep } = at();
+      return [{ kind: 'path', points: turned(v, s, (props.open?.() ?? 0) * sweep), stroke: props.stroke ?? 1.5, color: read(props.color) }];
+    };
+    return <Onward size={side} shapes={drawn} />;
+  }
   const shapes = () => {
     const s = side();
     return [{ kind: 'path', points: at().v.map((/** @type {number} */ n) => n * s), stroke: props.stroke ?? 1.5, color: read(props.color) }];

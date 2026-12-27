@@ -15,7 +15,7 @@ import { Field, invalidOf, $nameOf, $fieldName } from './field.jsx';
 import { chipGroupApi } from './chip-group.js';
 import { DECOR, flag, named } from '../../theme/meaning.js';
 import { activeOf } from '../overlays/shared.jsx';
-import { alongRow } from '../flow.jsx';
+import { alongRow, Lead } from '../flow.jsx';
 
 /** A radio's dot: `theme.ratios.mark` of its box. @param {import('../../theme/theme.jsx').RuiThemeValue} theme @param {number} box */
 const dotOf = (theme, box) => Math.round(box * theme.ratios.mark);
@@ -43,6 +43,9 @@ const chipOf = (theme, size) => {
 /** The Action a control presses: no fill, no border, its content from the start. */
 const BARE = { background: 'transparent', border: 0, padding: 0, minHeight: 0, radius: 0, justify: 'start', textAlign: 'start', direction: 'row', gap: 0, align: 'start' };
 
+/** The gap between a control's box and the label after it. @param {any} theme @param {Record<string, any>} props */
+const beside = (theme, props) => ({ gap: read(props.labelAt) === 'start' ? 0 : theme.spacing.sm });
+
 /**
  * A control's label (decoration: the control carries it as its name),
  * description and error beside its box, wrapping within the room left.
@@ -69,7 +72,7 @@ function body(props, size, box) {
   };
   return (
     // The column beside the box shrinks to the room left, its texts wrapping in it.
-    <View style={styled({}, theme => ({ direction: 'column', shrink: 1, minWidth: 0, padding: [0, 0, 0, read(props.labelAt) === 'start' ? 0 : theme.spacing.sm], justify: 'center' }))}>
+    <View style={{ direction: 'column', shrink: 1, minWidth: 0, justify: 'center' }}>
       <Show when={shown('label')}>
         <View style={() => ({ minHeight: box, justify: 'center' })}>
           <Label {...DECOR} text={() => String(read(props.label))} style={text} />
@@ -187,7 +190,7 @@ export function Checkbox(props) {
       {...(props['aria-label'] ?? props.label) === undefined ? $fieldName(props) : null}
       selected={checked}
       onPress={toggle}
-      style={styled(props, theme => ({ ...BARE, ring: false, ...pressLook(theme, disabled()) }))}
+      style={styled(props, theme => ({ ...BARE, ...beside(theme, props), ring: false, ...pressLook(theme, disabled()) }))}
     >
       {side ? body(props, size(), boxOf(ui.theme(), size())) : null}
       <View style={boxStyle}>
@@ -287,7 +290,7 @@ export function Radio(props) {
   };
   const side = read(props.labelAt) === 'start';
   return (
-    <Action ref={props.ref} role="radio" aria-checked={() => String(checked())} aria-disabled={flag(disabled)} aria-invalid={flag(() => invalidOf(read(props.error), read(props.invalid)))} label={props['aria-label'] ?? props.label} selected={checked} onPress={press} style={styled(props, theme => ({ ...BARE, ring: false, ...pressLook(theme, disabled()) }))}>
+    <Action ref={props.ref} role="radio" aria-checked={() => String(checked())} aria-disabled={flag(disabled)} aria-invalid={flag(() => invalidOf(read(props.error), read(props.invalid)))} label={props['aria-label'] ?? props.label} selected={checked} onPress={press} style={styled(props, theme => ({ ...BARE, ...beside(theme, props), ring: false, ...pressLook(theme, disabled()) }))}>
       {side ? body(props, size(), boxOf(ui.theme(), size())) : null}
       <View style={ring}>
         <View style={dot} />
@@ -392,20 +395,23 @@ export function Switch(props) {
       overflow: 'hidden',
     };
   };
+  /** The thumb's distance from the track's start. */
+  const from = () => {
+    const m = switchOf(ui.theme(), size());
+    const inset = (m.h - 2 - m.thumb) / 2;
+    return inset + (m.w - 2 - m.thumb - inset * 2) * $read(at);
+  };
   /** @returns {Record<string, any>} */
   const thumb = () => {
     const theme = ui.theme();
     const scheme = ui.scheme();
     const m = switchOf(theme, size());
     const inset = (m.h - 2 - m.thumb) / 2;
-    const travel = m.w - 2 - m.thumb - inset * 2;
     const radius = read(props.radius) === undefined ? m.thumb : Math.max(0, radiusOf(theme, read(props.radius)) - inset);
     return {
-      position: 'absolute',
-      top: inset,
-      left: inset + travel * $read(at),
       width: m.thumb,
       height: m.thumb,
+      shrink: 0,
       radius,
       align: 'center',
       justify: 'center',
@@ -416,19 +422,20 @@ export function Switch(props) {
       borderColor: pageColors(theme, scheme).rule,
     };
   };
+  /** The track's text: over the whole track, at the side the thumb leaves free. @returns {Record<string, any>} */
+  const trackRoom = () => {
+    const m = switchOf(ui.theme(), size());
+    return { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, direction: 'row', align: 'stretch', justify: checked() ? 'start' : 'end', padding: [0, (m.h - 2 - m.thumb) / 2] };
+  };
   /** @returns {Record<string, any>} */
   const trackLabel = () => {
     const theme = ui.theme();
     const scheme = ui.scheme();
     const m = switchOf(theme, size());
     const inset = (m.h - 2 - m.thumb) / 2;
-    const room = m.w - 2 - m.thumb - inset * 2;
     return {
-      position: 'absolute',
-      top: 0,
-      bottom: 0,
-      width: room + inset,
-      ...(checked() ? { left: inset } : { right: inset }),
+      width: m.w - 2 - m.thumb - inset,
+      shrink: 0,
       justify: 'center',
       align: 'center',
       // The on/off text: two type steps below the control's.
@@ -454,15 +461,18 @@ export function Switch(props) {
       {...(props['aria-label'] ?? props.label) === undefined ? $fieldName(props) : null}
       selected={checked}
       onPress={toggle}
-      style={styled(props, theme => ({ ...BARE, ring: false, ...pressLook(theme, disabled()) }))}
+      style={styled(props, theme => ({ ...BARE, ...beside(theme, props), ring: false, ...pressLook(theme, disabled()) }))}
     >
       {side ? body(props, size(), boxOf(ui.theme(), size())) : null}
       <View style={track}>
         <Show when={() => trackText() !== ''}>
-          <View {...DECOR} style={trackLabel}>
-            <Label text={trackText} />
+          <View {...DECOR} style={trackRoom}>
+            <View style={trackLabel}>
+              <Label text={trackText} />
+            </View>
           </View>
         </Show>
+        <Lead by={from} />
         <View style={thumb}>{props.thumb}</View>
       </View>
       {side ? null : body(props, size(), boxOf(ui.theme(), size()))}

@@ -20,6 +20,7 @@ import { Field, outerOf, fieldOf, invalidOf, $fieldName, $nameOf } from './field
 import { handOn } from '../ref.js';
 import { labelsIn } from '../../theme/labels.js';
 import { $editMenu } from './edit-menu.jsx';
+import { $flow } from '../flow.jsx';
 
 // ---------------------------------------------------------------------------
 // The field
@@ -93,6 +94,7 @@ export function field(props, model) {
     return {
       direction: 'row',
       align: model.rows === undefined ? 'center' : 'start',
+      ...(flow === null ? null : { position: 'relative' }), // the probe's box
       ...(h === undefined ? null : { height: h, minHeight: h }),
       radius: radiusOf(theme, read(props.radius)),
       // The field draws the focus ring of its Edit, along its corners.
@@ -105,10 +107,11 @@ export function field(props, model) {
       ...(disabled() ? disabledLook(theme) : null),
     };
   });
-  const pad = (/** @type {boolean} */ start) => () => {
-    const has = start ? props.start !== undefined : props.end !== undefined;
-    return has || read(props.variant) === 'bare' ? 0 : insetOf(ui.theme(), heightOf(ui.theme(), size()));
-  };
+  /** The text's inset from an edge with no section at it; none in a field with a section at both, or a bare one. */
+  const inset = () => ((props.start !== undefined && props.end !== undefined) || read(props.variant) === 'bare' ? 0 : insetOf(ui.theme(), heightOf(ui.theme(), size())));
+  // With a section at the start only, the text is inset at its end alone, the side the row's way tells.
+  const flow = props.start !== undefined && props.end === undefined ? $flow() : null;
+  const sides = () => (flow === null ? [inset(), inset()] : flow.rtl() ? [0, inset()] : [inset(), 0]);
   /** @returns {Record<string, any>} */
   const inner = () => {
     const theme = ui.theme();
@@ -135,21 +138,30 @@ export function field(props, model) {
       placeholderColor: c.placeholder,
       fontSize: fz,
       lineHeight: theme.lineHeights.md,
-      padding: [py, pad(false)(), py, pad(true)()],
+      padding: [py, sides()[0], py, sides()[1]],
       ...(disabled() ? pressLook(theme, true) : null),
       ...(model.edit?.() ?? null),
     };
   };
-  const section = (/** @type {any} */ content, /** @type {any} */ width) => {
+  /**
+   * A section at the start or the end. With one at the end only the Edit is inset at both its sides, its text
+   * ending right at the section: the section's place in the row is narrower by that inset, so the Edit reaches
+   * under it, and what the place holds, drawn after the Edit, is as wide as the section.
+   * @param {any} content @param {any} width @param {boolean} over
+   */
+  const section = (content, width, over) => {
+    const wide = () => read(width) ?? ui.theme().sizes.control[size()];
+    const place = () => ({ width: typeof wide() === 'number' ? Math.max(0, wide() - inset()) : wide(), height: '100%', shrink: 0, direction: 'row', align: 'stretch', justify: 'end' });
     const s = styled({}, (theme, scheme) => ({
-      width: read(width) ?? theme.sizes.control[size()],
+      width: wide(),
       height: '100%',
       shrink: 0,
       align: 'center',
       justify: 'center',
       color: pageColors(theme, scheme).quiet,
     }));
-    return <View style={s}>{content}</View>;
+    const box = <View style={s}>{content}</View>;
+    return over ? <View style={/** @type {any} */ (place)}>{box}</View> : box;
   };
   const key = props.onKey;
   const ref = model.ref ?? props.ref;
@@ -204,7 +216,7 @@ export function field(props, model) {
   const menu = $editMenu(props);
   return (
     <View style={style}>
-      {props.start === undefined ? null : section(props.start, props.startWidth)}
+      {props.start === undefined ? null : section(props.start, props.startWidth, false)}
       <Edit
         {...menu.bind({
           ref: (/** @type {any} */ n) => {
@@ -252,7 +264,8 @@ export function field(props, model) {
         style={inner}
       />
       {menu.menu}
-      {props.end === undefined ? null : section(props.end, props.endWidth)}
+      {props.end === undefined ? null : section(props.end, props.endWidth, props.start === undefined)}
+      {flow?.probe()}
     </View>
   );
 }

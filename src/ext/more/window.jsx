@@ -10,6 +10,7 @@ import { Close, $controlled, keyOf, partOf, handled } from '../../core/overlays/
 import { LAYERS } from '../../theme/layers.js';
 import { dragger, clamp, $stack } from './shared.js';
 import { DECOR, named } from '../../theme/meaning.js';
+import { Lead } from '../../core/flow.jsx';
 import { labelsIn } from '../../theme/labels.js';
 
 /** @typedef {{ x: number, y: number }} Point */
@@ -129,7 +130,7 @@ export function Window(props) {
     height: theme.sizes.box.windowTitle,
     minHeight: theme.sizes.box.windowTitle,
     shrink: 0,
-    padding: [0, theme.control.panelPad, 0, theme.spacing.sm],
+    padding: [0, theme.control.panelPad],
     background: pageColors(theme, scheme).sunken,
     cursor: read(props.draggable) === false ? undefined : 'move',
     ...(read(props.draggable) === false ? null : { touchAction: 'none' }),
@@ -184,6 +185,8 @@ export function Window(props) {
         onPointerUp={move.up}
         onPointerCancel={move.cancel}
       >
+        {/* The title stands an sm step in: the bar's padding, this and the gap after it. */}
+        <Lead by={() => Math.max(0, ui.theme().spacing.sm - ui.theme().control.panelPad - ui.theme().spacing.xs / 2)} />
         <View style={{ grow: 1, minWidth: 0 }}>
           {typeof props.title === 'string' || typeof props.title === 'function' ? <Label text={props.title} ellipsis style={() => ({ fontWeight: ui.theme().weights.strong })} /> : props.title}
         </View>

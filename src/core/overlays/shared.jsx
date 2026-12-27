@@ -473,14 +473,16 @@ export function Arrow(a) {
   const edge = a.side === 'bottom' ? { top: -s } : a.side === 'top' ? { bottom: -s } : a.side === 'right' ? { left: -s } : { right: -s };
   const placed = a.at != null;
   const justify = placed ? 'start' : a.align;
-  const pad = placed ? [0, 0, 0, Math.max(0, /** @type {number} */ (a.at))] : [0, a.offset];
+  // Placed, it is `at` px from the panel's left (or top), whichever way its rows run.
+  const at = placed && horizontal ? { position: 'absolute', left: Math.max(0, /** @type {number} */ (a.at)), top: 0 } : null;
+  const pad = placed ? 0 : [0, a.offset];
   /** @type {Record<string, any>} */
   const along = horizontal
     ? { left: 0, right: 0, height: s, direction: 'row', justify, padding: pad }
     : { top: 0, bottom: 0, width: s, direction: 'column', justify, padding: placed ? [Math.max(0, /** @type {number} */ (a.at)), 0, 0, 0] : [a.offset, 0] };
   return (
     <View aria-hidden="true" style={{ position: 'absolute', ...edge, ...along, pointerEvents: 'none' }}>
-      <Shape shapes={shapes} style={{ width: horizontal ? 2 * s : s, height: horizontal ? s : 2 * s, shrink: 0 }} />
+      <Shape shapes={shapes} style={/** @type {any} */ ({ width: horizontal ? 2 * s : s, height: horizontal ? s : 2 * s, shrink: 0, ...at })} />
     </View>
   );
 }

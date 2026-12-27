@@ -8,6 +8,7 @@ import { colorOf, pageColors, radiusOf, sized } from '../../theme/resolve.js';
 import { LAYERS } from '../../theme/layers.js';
 import { pass } from '../layout/layout.jsx';
 import { markOn } from '../inputs/shared.js';
+import { Lead } from '../flow.jsx';
 
 /** A fraction held within 0..1; anything not a number takes `fallback`. @param {any} v @param {number} fallback */
 const fraction = (v, fallback) => (typeof v === 'number' && !Number.isNaN(v) ? Math.min(1, Math.max(0, v)) : fallback);
@@ -46,22 +47,17 @@ export function Dot(props) {
   const wrapper = styled(props, () => ({ position: 'relative', ...(read(props.inline) ? { self: 'start' } : null) }));
   // The point: a box of no size at the anchor, shifted by the offset. The
   // mark is centered on it, so its center is the point whatever its size.
-  const point = styled({}, () => {
-    const { x, y } = anchorOf(read(props.anchor));
-    const offset = Number(read(props.offset) ?? 0);
-    return {
-      position: 'absolute',
-      left: `${x * 100}%`,
-      top: `${y * 100}%`,
-      width: 0,
-      height: 0,
-      margin: [offset * (1 - 2 * y), 0, 0, offset * (1 - 2 * x)],
-      align: 'center',
-      justify: 'center',
-      overflow: 'visible',
-      zIndex: read(props.layer) ?? LAYERS.raised,
-    };
-  });
+  // It is placed along a row across the child's box, from the row's start.
+  const across = () => {
+    const { y } = anchorOf(read(props.anchor));
+    return { position: 'absolute', left: 0, right: 0, top: `${y * 100}%`, height: 0, margin: [Number(read(props.offset) ?? 0) * (1 - 2 * y), 0, 0, 0], direction: 'row', pointerEvents: 'none', zIndex: read(props.layer) ?? LAYERS.raised };
+  };
+  const fraction = () => `${anchorOf(read(props.anchor)).x * 100}%`;
+  /** How far on from the anchor the offset moves the point, px (back where negative). */
+  const shift = () => Number(read(props.offset) ?? 0) * (1 - 2 * anchorOf(read(props.anchor)).x);
+  // A box of no width: what it holds reaches on past its end, or back past its start.
+  const shifted = () => ({ width: 0, height: 0, shrink: 0, direction: 'row', justify: shift() < 0 ? 'end' : 'start' });
+  const point = { width: 0, height: 0, shrink: 0, align: 'center', justify: 'center', overflow: 'visible', pointerEvents: 'auto' };
   const mark = styled({}, (theme, scheme) => {
     const side = sized(theme.sizes.indicator, read(props.size), 'xs');
     const fill = colorOf(theme, scheme, read(props.color));
@@ -89,8 +85,15 @@ export function Dot(props) {
       {props.children}
       {() =>
         read(props.shown) === false ? null : (
-          <View style={point}>
-            <View style={mark}>{() => (labeled() ? <Label text={() => String(read(props.label))} /> : null)}</View>
+          <View style={/** @type {any} */ (across)}>
+            <Lead by={fraction} />
+            <View style={/** @type {any} */ (shifted)}>
+              <Lead by={() => Math.max(0, shift())} />
+              <View style={/** @type {any} */ (point)}>
+                <View style={mark}>{() => (labeled() ? <Label text={() => String(read(props.label))} /> : null)}</View>
+              </View>
+              <Lead by={() => Math.max(0, -shift())} />
+            </View>
           </View>
         )
       }

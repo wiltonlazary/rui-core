@@ -488,8 +488,7 @@ export function Carousel(props) {
         style={style}
       >
         {icon ?? (() => {
-          // It points the way it goes.
-          const Glyph = side * way() > 0 ? ForwardIcon : BackIcon;
+          const Glyph = side > 0 ? ForwardIcon : BackIcon;
           return <Glyph size={() => Math.round(buttonSize() * ui.theme().ratios.icon)} orientation={() => (vertical() ? 'vertical' : 'horizontal')} />;
         })}
       </IconButton>

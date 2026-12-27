@@ -43,15 +43,20 @@ export function FieldGroup(props) {
     };
   });
   /** @returns {Record<string, any>} */
+  const legendRow = () => {
+    const theme = ui.theme();
+    const bare = variant() === 'bare';
+    const side = bare ? 0 : theme.spacing.sm;
+    return { position: 'absolute', top: bare ? 0 : -Math.round((sized(theme.fontSizes, 'sm') * theme.lineHeights.md) / 2) - 1, left: side, right: side, direction: 'row' };
+  };
+  /** @returns {Record<string, any>} */
   const legendStyle = () => {
     const theme = ui.theme();
     const scheme = ui.scheme();
     const fz = sized(theme.fontSizes, 'sm');
     const bare = variant() === 'bare';
     return {
-      position: 'absolute',
-      top: bare ? 0 : -Math.round((fz * theme.lineHeights.md) / 2) - 1,
-      left: bare ? 0 : theme.spacing.sm,
+      minWidth: 0,
       padding: bare ? 0 : [0, theme.spacing.xs / 2],
       fontSize: fz,
       fontWeight: theme.weights.strong,
@@ -62,8 +67,10 @@ export function FieldGroup(props) {
   return (
     <View ref={props.ref} role="group" aria-label={() => (legend() == null ? undefined : String(legend()))} style={style}>
       <Show when={() => legend() != null}>
-        <View {...DECOR} style={legendStyle}>
-          <Label text={() => String(legend())} />
+        <View {...DECOR} style={legendRow}>
+          <View style={legendStyle}>
+            <Label text={() => String(legend())} />
+          </View>
         </View>
       </Show>
       {props.children}

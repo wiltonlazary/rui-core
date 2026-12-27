@@ -11,6 +11,7 @@ import { $tween } from '../misc/tween.js';
 import { parts, Chevron, partOptions } from './parts.jsx';
 import { textual } from './badge.jsx';
 import { DECOR, flag, state, $uid } from '../../theme/meaning.js';
+import { Indent } from '../flow.jsx';
 import { MOTION, durationOf } from '../../theme/motion.js';
 import { $ui } from '../../theme/theme.jsx';
 
@@ -211,16 +212,22 @@ function AccordionPanel(props) {
   const item = $lookup(ItemContext);
   if (item === null) throw new Error('RUI: Accordion.Panel must be inside an Accordion.Item');
   item.name('panel', read(props.id));
+  const ui = $ui();
   const style = styled(props, theme => {
     const x = theme.control.optionPad[1];
-    const c = read(a.props.chevron);
-    const lead = read(a.props.chevronAt) === 'start' && c !== false ? (partOptions(c) ? read(c.size) ?? theme.sizes.glyph.md : c === undefined || c === true ? theme.sizes.glyph.md : 0) + theme.control.iconGap : 0;
-    return { padding: [0, x, theme.control.panelPad, x + lead], fontSize: theme.fontSizes.md };
+    return { padding: [0, x, theme.control.panelPad, x], fontSize: theme.fontSizes.md };
   });
+  /** The room of a chevron at the start of the trigger, so the content stands under its label. */
+  const lead = () => {
+    const theme = ui.theme();
+    const c = read(a.props.chevron);
+    return read(a.props.chevronAt) === 'start' && c !== false ? (partOptions(c) ? read(c.size) ?? theme.sizes.glyph.md : c === undefined || c === true ? theme.sizes.glyph.md : 0) + theme.control.iconGap : 0;
+  };
+  const content = textual(props.children) ? <Label text={props.children} style={{ wrap: true }} /> : props.children;
   return (
     <Collapse open={() => a.open(item.value)} duration={() => durationOf(read(a.props.duration), MOTION.base)}>
       <View role="region" {...pass(props)} id={item.panel} aria-labelledby={item.trigger} style={style}>
-        {textual(props.children) ? <Label text={props.children} style={{ wrap: true }} /> : props.children}
+        {a.props.chevronAt === undefined ? content : <Indent by={lead}>{content}</Indent>}
       </View>
     </Collapse>
   );

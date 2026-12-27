@@ -78,7 +78,7 @@ export function Avatar(props) {
       fontWeight: theme.weights.strong,
       lineHeight: 1,
       // In a group: over the one before by a share of the side (or `overlap`), set off from it by a small shadow.
-      ...(group ? { shadow: shadowOf(theme, 'sm'), margin: [0, 0, 0, props.__index > 0 ? -(props.__overlap == null ? Math.round(s * theme.ratios.mark) : spacing(theme, props.__overlap, 'xs')) : 0] } : null),
+      ...(group ? { shadow: shadowOf(theme, 'sm') } : null),
     };
   });
   const content = () => {
@@ -90,11 +90,19 @@ export function Avatar(props) {
     // The silhouette: an icon in the avatar's square.
     return <Person size={() => Math.round(size() * ui.theme().ratios.icon)} color={() => colors().color} />;
   };
-  return (
+  const avatar = (
     <View role="img" {...pass(props)} {...{ label: () => read(props.label) ?? read(props.name) ?? '' }} style={style}>
       {content}
     </View>
   );
+  if (!(props.__index > 0)) return avatar;
+  // Over the one before it: its place in the row is narrower than it is, and it reaches past the place's start.
+  const place = () => {
+    const theme = ui.theme();
+    const s = size();
+    return { direction: 'row', justify: 'end', shrink: 0, width: s - (props.__overlap == null ? Math.round(s * theme.ratios.mark) : spacing(theme, props.__overlap, 'xs')) };
+  };
+  return <View style={/** @type {any} */ (place)}>{avatar}</View>;
 }
 
 /**

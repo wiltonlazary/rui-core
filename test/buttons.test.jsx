@@ -389,7 +389,7 @@ describe('Back and forward icons', () => {
       </Rui>
     ));
     const shapes = dom.nodes('Shape');
-    assert.deepEqual(shapes.map((/** @type {any} */ s) => [...s.children].map((/** @type {any} */ c) => c.tagName.toLowerCase()).join(',')), Array(4).fill('path,path,ellipse'));
+    assert.deepEqual(shapes.map((/** @type {any} */ s) => [...s.children].map((/** @type {any} */ c) => c.tagName.toLowerCase()).join(',')), Array(4).fill('path,path,ellipse,path,path,ellipse'), 'each and its mirror image, for a row that runs right to left');
     assert.ok(shapes.every((/** @type {any} */ s) => !/rotate/.test(s.style.transform ?? '')), 'drawn each way, not turned');
     /** The tail dot's center: it sits opposite where the pointer points. @param {any} s */
     const tail = s => {
@@ -401,7 +401,7 @@ describe('Back and forward icons', () => {
     assert.ok(up[1] > 10 && down[1] < 10, `vertical: back points up, forward down: ${up} ${down}`);
     skia.text();
     const kinds = skia.skia.commands().map((/** @type {any[]} */ c) => c[0]);
-    assert.equal(kinds.filter((/** @type {string} */ k) => k === 'oval').length, 4, 'the tail dots on Skia');
+    assert.equal(kinds.filter((/** @type {string} */ k) => k === 'oval').length, 8, 'the tail dots on Skia, each with its mirror image');
     dispose();
   });
 });

@@ -19,7 +19,7 @@ import { handled } from '../../core/overlays/shared.jsx';
 import { $breakpoints } from '../../theme/breakpoints.js';
 import { $ui } from '../../theme/theme.jsx';
 import { labelsIn } from '../../theme/labels.js';
-import { alongRow } from '../../core/flow.jsx';
+import { alongRow, Lead } from '../../core/flow.jsx';
 
 /** An empty digit: a middle dot, so an unset segment reads as a blank slot, not a dash or a minus. */
 const DOT = '\u00b7';
@@ -134,6 +134,7 @@ export function fromDuration(total, seconds = true) {
  * @param {Record<string, any>} props
  */
 export function TimePicker(props) {
+  const ui = $ui();
   const R = $active();
   const value = $dateValue(props, 'value', 'defaultValue', '', 'onChange');
   const duration = () => read(props.kind) === 'duration';
@@ -338,7 +339,7 @@ export function TimePicker(props) {
       height: height(theme),
       minHeight: height(theme),
       // The segments inset from the start by the field's inset ratio of its height; half a step at the end.
-      padding: [0, theme.spacing.xs / 2, 0, Math.round(height(theme) * theme.ratios.inset)],
+      padding: [0, theme.spacing.xs / 2],
       border: 1,
       borderColor: invalidOf(read(props.error), read(props.invalid)) ? theme.colors.red[theme.accentShade[scheme]] : page.border,
       radius: radiusOf(theme, read(props.radius)),
@@ -434,6 +435,7 @@ export function TimePicker(props) {
         <Popover.Trigger style={{ direction: 'column' }}>
           {(/** @type {any} */ _trigger) => (
         <View role="group" {...$nameOf(props, props['aria-label'])} style={field}>
+          <Lead by={() => Math.max(0, Math.round(height(ui.theme()) * ui.theme().ratios.inset) - ui.theme().spacing.xs / 2)} />
           <For by="position" each={shown}>
             {(seg, i) => (
               <View style={{ direction: 'row', align: 'center' }}>

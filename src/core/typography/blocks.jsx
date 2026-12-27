@@ -13,6 +13,7 @@ import { textOf } from './text.jsx';
 import { parts, isPart, flat, partOptions } from '../data/parts.jsx';
 import { textual } from '../data/badge.jsx';
 import { DECOR } from '../../theme/meaning.js';
+import { Indent } from '../flow.jsx';
 import { tables } from '../../own.js';
 
 /**
@@ -209,18 +210,17 @@ export function List(props) {
       gap: spacing(theme, read(props.gap) ?? 0, 'md'),
       fontSize: sized(theme.fontSizes, size),
       lineHeight: theme.lineHeights[/** @type {'md'} */ (size)] ?? theme.lineHeights.md,
-      ...(read(props.indented) ? { padding: [0, 0, 0, theme.spacing.md] } : null),
     };
   });
-  return (
-    <View role="list" {...pass(props)} style={style}>
-      {parts(props.children, ListItem, index => ({ __index: index, __list: props }))}
-    </View>
-  );
+  const ui = $ui();
+  const items = parts(props.children, ListItem, index => ({ __index: index, __list: props }));
+  const list = <View role="list" {...pass(props)} style={style}>{items}</View>;
+  return props.indented === undefined ? list : <Indent by={() => (read(props.indented) ? ui.theme().spacing.md : 0)}>{list}</Indent>;
 }
 
 /** One item: `icon` (its own marker). @param {Record<string, any>} props */
 function ListItem(props) {
+  const ui = $ui();
   const list = props.__list ?? {};
   const index = props.__index ?? 0;
   const ink = styled({}, (theme, scheme) => ({ color: pageColors(theme, scheme).text }));
@@ -252,7 +252,7 @@ function ListItem(props) {
         {marker}
         <View style={{ grow: 1, minWidth: 0 }}>{own.length === 1 && textual(own[0]) ? <Label text={own[0]} style={{ wrap: true }} /> : hasInline(own) ? <Label {...textOf({ children: own })} style={{ wrap: true }} /> : own}</View>
       </View>
-      {nested.length > 0 ? <View style={styled({}, theme => ({ padding: [0, 0, 0, theme.spacing.md] }))}>{nested}</View> : null}
+      {nested.length > 0 ? <Indent by={() => ui.theme().spacing.md}>{nested}</Indent> : null}
     </View>
   );
 }

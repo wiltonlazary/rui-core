@@ -1,0 +1,259 @@
+// Right to left, every component is the mirror image of itself left to right:
+// each box, side border and corner, and the ink of every glyph that points
+// along a row. Each case is laid out in both directions on Skia and compared
+// item by item, so an offset written for one physical side shows. What is
+// physical by design is not listed: a Slider's track, a chart, a Window's
+// place, and code, which reads left to right anywhere. An open panel is laid
+// out in the overlay layer, not where it is opened from, so none is here.
+
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { $flush, $signal, $read, $write } from 'rrx-core';
+import { $active, View } from 'ren-core';
+import {
+  Rui, Clock, manualClock, Text, $treeState, Tree, TreeSelect, NavItem, Outline, List, Accordion, Checkbox, Radio, Switch, Chip, TextInput, PasswordInput, NumberInput,
+  Select, MultiSelect, Autocomplete, TagInput, Tag, FileInput, FieldGroup, Avatar, Timeline, Stepper, Pagination, Tabs, Table, Shell, Dot, ScrollBox, ScrollRow, Alert, Button, BackIcon,
+  ForwardIcon, SegmentedControl, Rating, ChevronIcon, Cascader,
+} from 'rui-core';
+import { JsonTree } from 'rui-core/more';
+import { Calendar, DayStrip, DateInput, TimeInput } from 'rui-core/dates';
+import { Editor, $editor } from 'rui-core/editor';
+import { Carousel } from 'rui-core/carousel';
+import { onSkia } from './harness.jsx';
+import { primitives } from './more-harness.jsx';
+
+const W = 480;
+const HIDDEN = 1;
+
+/** A view on Skia under a `dir` that can change. @param {'ltr' | 'rtl'} dir @param {() => any} view */
+function open(dir, view) {
+  const clock = manualClock();
+  /** @type {any} */
+  let way;
+  const s = onSkia(
+    () => {
+      way = $signal($active(), dir);
+      return (
+        <Clock value={clock}>
+          <Rui>
+            <View dir={() => $read(way)} style={{ width: W, align: 'stretch' }}>
+              {view()}
+            </View>
+          </Rui>
+        </Clock>
+      );
+    },
+    { width: W, height: 900 },
+  );
+  const settle = () => {
+    for (const ms of [0, 16, 1000]) {
+      if (ms > 0) clock.advance(ms);
+      for (let i = 0; i < 2; i++) {
+        $flush(s.root);
+        s.skia.present();
+      }
+    }
+  };
+  settle();
+  return { ...s, settle, turn: (/** @type {'ltr' | 'rtl'} */ to) => ($write(way, to), settle()) };
+}
+
+const near = (/** @type {number} */ v) => Math.round(v * 2) / 2;
+
+/** What an item shows of itself: its box, its side borders, its corners, and the points of its figures where its parent does not clip them (a checkmark is the same in any row, so of a figure drawn once only in `pointers`). @param {any} item @param {boolean} reflect as in a mirror across the page @param {boolean} pointers */
+function seen(item, reflect, pointers) {
+  const b = item.getBoundingClientRect();
+  const st = item.style;
+  // A box that is only its border (a dashed line) shows the same whichever side it is on.
+  const edges = b.width > 0 && b.width === st.borderLeft ? [] : [st.borderLeft, st.borderRight];
+  const corners = [st.radiusTopLeft, st.radiusTopRight, st.radiusBottomRight, st.radiusBottomLeft];
+  const out = { x: b.x, w: b.width, edges, corners, ink: /** @type {string[]} */ ([]) };
+  const around = item.parent?.style.overflow === HIDDEN ? item.parent.getBoundingClientRect() : null;
+  const twice = around !== null && Math.abs(b.width - 2 * around.width) < 0.01;
+  const clip = twice ? around : b;
+  if (Array.isArray(item.shapes) && (twice || pointers)) {
+    const [w, h, turn] = [st.width / 2, st.height / 2, ((st.rotate || 0) * Math.PI) / 180];
+    const [mx, my] = [b.x + b.width / 2, b.y + b.height / 2];
+    for (const f of item.shapes)
+      for (let i = 0; i < (f.points?.length ?? 0); i += 2) {
+        const [dx, dy] = [f.points[i] - w, f.points[i + 1] - h];
+        const x = mx + dx * Math.cos(turn) - dy * Math.sin(turn);
+        const y = my + dx * Math.sin(turn) + dy * Math.cos(turn);
+        if (x > clip.x && x < clip.x + clip.width) out.ink.push(`${near(reflect ? W - x : x)},${near(y)}`);
+      }
+  }
+  if (reflect) {
+    out.x = W - b.x - b.width;
+    edges.reverse();
+    out.corners = [corners[1], corners[0], corners[3], corners[2]];
+  }
+  out.ink.sort();
+  return out;
+}
+
+/** The cases whose every figure points along the row. */
+const POINTERS = /Pagination|calendar|pointer icons/;
+
+/** Fails where `rtl` is not `ltr` in a mirror. @param {any} ltr @param {any} rtl @param {string} what */
+function mirrors(ltr, rtl, what) {
+  const pointers = POINTERS.test(what);
+  const [a, b] = [primitives(ltr), primitives(rtl)];
+  assert.equal(b.length, a.length, `${what}: the same items`);
+  a.forEach((item, i) => {
+    const [want, got] = [seen(item, true, pointers), seen(b[i], false, pointers)];
+    const label = `${what}: item ${i} (kind ${item.kind}${item.text ? `, "${item.text}"` : ''})`;
+    if (want.w > 0) assert.ok(Math.abs(want.x - got.x) <= 1.1, `${label} is at ${got.x}, not ${want.x}`);
+    assert.deepEqual(got.edges, want.edges, `${label}: its side borders`);
+    assert.deepEqual(got.corners, want.corners, `${label}: its corners`);
+    assert.deepEqual(got.ink, want.ink, `${label}: its glyph`);
+  });
+}
+
+const branches = [{ value: 'a', label: 'aa', children: [{ value: 'b', label: 'bb', children: [{ value: 'c', label: 'cc' }] }] }];
+const T = () => <Text>x</Text>;
+const slides = () => ['one', 'two', 'three'].map(t => <Carousel.Slide><Text>{t}</Text></Carousel.Slide>);
+const tabs = (/** @type {Record<string, any>} */ props) => (
+  <Tabs defaultValue="a" orientation="vertical" {...props}>
+    <Tabs.List>
+      <Tabs.Tab value="a">first</Tabs.Tab>
+      <Tabs.Tab value="b">second</Tabs.Tab>
+    </Tabs.List>
+    <Tabs.Panel value="a">panel</Tabs.Panel>
+  </Tabs>
+);
+const table = () => (
+  <Table lines="both">
+    <Table.Body>
+      <Table.Row>
+        <Table.Cell>a</Table.Cell>
+        <Table.Cell>bb</Table.Cell>
+        <Table.Cell>c</Table.Cell>
+      </Table.Row>
+    </Table.Body>
+  </Table>
+);
+const shell = () => (
+  <View style={{ height: 200 }}>
+    <Shell nav={80} side={60} header={30}>
+      <Shell.Header>top</Shell.Header>
+      <Shell.Nav>nav</Shell.Nav>
+      <Shell.Main>main</Shell.Main>
+      <Shell.Side>side</Shell.Side>
+    </Shell>
+  </View>
+);
+
+/** @type {Record<string, () => any>} */
+const CASES = {
+  'Tree, its levels and chevrons': () => {
+    const store = $treeState();
+    store.expand('a');
+    return <Tree data={branches} store={store} />;
+  },
+  'JsonTree, its levels and chevrons': () => <JsonTree data={{ list: [1, { a: 2 }], deep: { shut: 1 } }} maxDepth={2} defaultExpanded />,
+  'NavItem, nested and active': () => (
+    <NavItem label="one" start={<T />} description="d" defaultOpen active>
+      <NavItem label="two">
+        <NavItem label="three" />
+      </NavItem>
+    </NavItem>
+  ),
+  Outline: () => <Outline data={[{ label: 'a', level: 1 }, { label: 'b', level: 2 }, { label: 'c', level: 3 }]} />,
+  'List, indented and nested': () => (
+    <List indented>
+      <List.Item>
+        one
+        <List ordered>
+          <List.Item>in</List.Item>
+        </List>
+      </List.Item>
+    </List>
+  ),
+  'Accordion, its chevron at either end': () =>
+    ['start', 'end'].map(at => (
+      <Accordion defaultValue="a" chevronAt={at}>
+        <Accordion.Item value="a">
+          <Accordion.Trigger icon={<T />}>open</Accordion.Trigger>
+          <Accordion.Panel>panel</Accordion.Panel>
+        </Accordion.Item>
+        <Accordion.Item value="b">
+          <Accordion.Trigger>shut</Accordion.Trigger>
+          <Accordion.Panel>panel</Accordion.Panel>
+        </Accordion.Item>
+      </Accordion>
+    )),
+  'Checkbox, Radio, Switch and Chip': () => [
+    <Checkbox label="l" description="d" defaultChecked />, <Checkbox label="l" labelAt="start" />, <Radio label="l" value="a" />, <Switch label="off" labels={{ on: 'I', off: 'O' }} />,
+    <Switch label="on" labels={{ on: 'I', off: 'O' }} defaultChecked size="lg" />, <Chip defaultChecked>chip</Chip>,
+  ],
+  'text fields with a section at one end, both or none': () => [
+    <TextInput defaultValue="v" />, <TextInput defaultValue="v" start={<T />} />, <TextInput defaultValue="v" end={<T />} />, <TextInput defaultValue="v" start={<T />} end={<T />} />, <PasswordInput defaultValue="v" />, <NumberInput defaultValue={1} />,
+  ],
+  'choice fields and their tags': () => [
+    <Select data={['a']} defaultValue="a" clearable />, <Select data={['a']} start={<T />} />, <MultiSelect data={['a', 'b']} defaultValue={['a', 'b']} />, <Autocomplete data={['a']} defaultValue="a" />, <TagInput defaultValue={['a', 'b']} />,
+    <Tag removable>tag</Tag>, <Tag>tag</Tag>, <FileInput placeholder="p" />, <FileInput placeholder="p" start={<T />} />,
+  ],
+  'date and time fields': () => [<DateInput defaultValue="2025-03-01" clearable />, <TimeInput defaultValue="10:00" />],
+  'a calendar and a strip of days, their Back and Forward': () => [<Calendar defaultPeriod="2025-03-01" />, <DayStrip defaultValue="2025-03-01" />],
+  'Pagination, its four controls': () => <Pagination total={9} defaultValue={4} edges />,
+  'the pointer icons': () => <View style={{ direction: 'row' }}><BackIcon /><ForwardIcon size={20} /></View>,
+  FieldGroup: () => <FieldGroup legend="legend"><T /></FieldGroup>,
+  'Avatar.Group': () => <Avatar.Group>{['A', 'B', 'C'].map(name => <Avatar name={name} />)}</Avatar.Group>,
+  'Timeline, at either end': () => ['start', 'end'].map(align => <Timeline align={align} value={0}><Timeline.Item title="a">x</Timeline.Item><Timeline.Item title="b">y</Timeline.Item></Timeline>),
+  'Stepper, across and down': () => ['horizontal', 'vertical'].map(orientation => <Stepper value={1} orientation={orientation}><Stepper.Stage label="a">q</Stepper.Stage><Stepper.Stage label="b" /></Stepper>),
+  'vertical Tabs, their list at either end': () => ['line', 'outline', 'pill'].flatMap(variant => [tabs({ variant }), tabs({ variant, listAt: 'end' })]),
+  'Table, its column lines': table,
+  'Shell, its nav and side': shell,
+  'Dot, its anchor and offset': () => [{}, { offset: 4 }, { offset: 4, anchor: { x: 0.25, y: 1 } }, { label: '5' }].map(p => <Dot inline {...p}><View style={{ width: 40, height: 40 }} /></Dot>),
+  'ScrollBox, its gutter': () => <ScrollBox gutter h={80}><T /></ScrollBox>,
+  'Editor, its lists and quotes': () => {
+    const store = $editor({ content: '<ul><li>one<ul><li>two</li></ul></li></ul><blockquote>q</blockquote><p>p</p>' });
+    return <Editor store={store}><Editor.Content /></Editor>;
+  },
+  'Alert, Button, SegmentedControl and Rating': () => [<Alert title="t" icon={<T />} closable>x</Alert>, <Button start={<T />}>button</Button>, <SegmentedControl data={['a', 'b']} defaultValue="b" />, <Rating defaultValue={2} />],
+  'a TreeSelect and a Cascader': () => [<TreeSelect data={branches} />, <Cascader data={branches} defaultValue={['a', 'b', 'c']} />],
+  Carousel: () => <Carousel w={400} h={80} loop={false} defaultValue={1} dots>{slides()}</Carousel>,
+};
+
+describe('a component right to left is its own mirror image', () => {
+  for (const [what, view] of Object.entries(CASES))
+    it(what, () => {
+      const [ltr, rtl] = [open('ltr', view), open('rtl', view)];
+      mirrors(ltr, rtl, what);
+      ltr.dispose();
+      rtl.dispose();
+    });
+
+  it('ChevronIcon turns as it is told, in any row', () => {
+    const at = (/** @type {'ltr' | 'rtl'} */ dir) => {
+      const s = open(dir, () => <ChevronIcon rotate={-90} />);
+      const turn = primitives(s).find(i => Array.isArray(i.shapes)).style.rotate;
+      s.dispose();
+      return turn;
+    };
+    assert.deepEqual([at('ltr'), at('rtl')], [-90, -90]);
+  });
+});
+
+describe('dir changed under a component', () => {
+  /** @type {Record<string, () => any>} */
+  const LIVE = {
+    'Carousel resting on its second slide': CASES.Carousel,
+    'a looping Carousel on its last slide': () => <Carousel w={400} h={80} defaultValue={2}>{slides()}</Carousel>,
+    'ScrollRow, its control': () => <ScrollRow w={300}><View style={{ width: 900, height: 40, shrink: 0 }}><T /></View></ScrollRow>,
+    'a TextInput with a section at its start': () => <TextInput defaultValue="v" start={<T />} />,
+    'vertical Tabs': () => tabs({ variant: 'outline' }),
+    'Table lines': table,
+    Shell: shell,
+    'Tree and Pagination': () => [CASES['Tree, its levels and chevrons'](), <Pagination total={9} edges />],
+  };
+  for (const [what, view] of Object.entries(LIVE))
+    it(`${what}: it turns at once, and back`, () => {
+      const [live, ltr, rtl] = [open('ltr', view), open('ltr', view), open('rtl', view)];
+      live.turn('rtl');
+      mirrors(ltr, live, what);
+      live.turn('ltr');
+      mirrors(rtl, live, `${what}, back`);
+      for (const s of [live, ltr, rtl]) s.dispose();
+    });
+});

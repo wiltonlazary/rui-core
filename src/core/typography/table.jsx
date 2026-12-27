@@ -22,11 +22,12 @@ import { parts, flat } from '../data/parts.jsx';
 import { textual } from '../data/badge.jsx';
 import { LAYERS } from '../../theme/layers.js';
 import { handOn } from '../ref.js';
+import { $flow } from '../flow.jsx';
 
 /**
  * What the parts of a table share: its props, the number of columns the
- * rows ask for, and the row under the pointer.
- * @typedef {{ props: Record<string, any>, columns: () => number, report: (count: number, widths: ((() => unknown) | undefined)[]) => () => void, widthOf: (column: number) => number | undefined, row: () => string, hovered: () => string | null, hover: (row: string | null) => void }} TableState
+ * rows ask for, the row under the pointer, and the way its columns run.
+ * @typedef {{ props: Record<string, any>, columns: () => number, report: (count: number, widths: ((() => unknown) | undefined)[]) => () => void, widthOf: (column: number) => number | undefined, row: () => string, hovered: () => string | null, hover: (row: string | null) => void, flow: ReturnType<typeof $flow> }} TableState
  */
 
 const TableContext = $context(/** @type {TableState | null} */ (null));
@@ -104,6 +105,7 @@ export function Table(props) {
     row: () => `r${++made}`,
     hovered: () => /** @type {string | null} */ ($read(hovered)),
     hover: row => void $write(hovered, row),
+    flow: $flow(),
   };
   const style = styled(props, (theme, scheme) => {
     const n = state.columns();
@@ -151,6 +153,7 @@ export function Table(props) {
   return (
     <TableContext value={state}>
       <View role="table" {...pass(props)} style={style}>
+        {() => (linesOf(props).columns ? state.flow.probe() : null)}
         {props.data === undefined ? props.children : data}
       </View>
     </TableContext>
@@ -236,8 +239,8 @@ const ROW = /** @type {const} */ ({ display: 'contents' });
 const isCell = c => c instanceof Lazy && (c.component === TableHeading || c.component === TableCell);
 
 /**
- * A cell: its row's look under its own (padding, a column line on its
- * right with the table's column `lines` but the last in its row), a
+ * A cell: its row's look under its own (padding, a column line on the
+ * side of the next with the table's column `lines` but the last in its row), a
  * sticky header cell's place, its `span`, and the row's hover.
  * @param {Record<string, any>} props @param {boolean} head
  */
@@ -255,7 +258,7 @@ function cellOf(props, head) {
     padding: densityOf(theme, read(t.props.density)),
     ...(props.__first === true ? { column: `1 / span ${spanOf({ props })}` } : spanOf({ props }) > 1 ? { column: `span ${spanOf({ props })}` } : null),
     ...(head ? { fontWeight: theme.weights.strong } : null),
-    ...(props.__followed === true && linesOf(t.props).columns ? { borderRight: 1, borderColor: lineOf(t.props, theme, scheme) } : null),
+    ...(props.__followed === true && linesOf(t.props).columns ? { [t.flow.rtl() ? 'borderLeft' : 'borderRight']: 1, borderColor: lineOf(t.props, theme, scheme) } : null),
     ...(sticky() ? { position: 'sticky', top: read(t.props.stickyOffset) ?? 0, zIndex: LAYERS.raised, background: row?.look().background ?? pageColors(theme, scheme).body } : null),
   }));
   // Its `w` is its column's (the table's template): the cell itself stretches across its track, so its row's line runs

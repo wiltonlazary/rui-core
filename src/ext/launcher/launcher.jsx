@@ -15,6 +15,7 @@ import { $combobox } from '../../core/combobox/store.js';
 import { Highlight } from '../../core/typography/index.js';
 import { LauncherContext, $launcher, launcherMatch, firstActions, matching, isGroup } from './store.js';
 import { DECOR, flag, state, $uid } from '../../theme/meaning.js';
+import { Lead } from '../../core/flow.jsx';
 import { $nextFrame } from '../../core/misc/tween.js';
 import { labelsIn } from '../../theme/labels.js';
 import { $editMenu } from '../../core/inputs/edit-menu.jsx';
@@ -202,7 +203,8 @@ export function Launcher(props) {
         portal={props.portal}
       >
         <View style={{ direction: 'row', align: 'center' }}>
-          {props.start === undefined ? null : <View style={() => ({ padding: [0, 0, 0, ui.theme().spacing.md], color: pageColors(ui.theme(), ui.scheme()).quiet })}>{props.start}</View>}
+          {props.start === undefined ? null : <Lead by={() => ui.theme().spacing.md} />}
+          {props.start === undefined ? null : <View style={() => ({ color: pageColors(ui.theme(), ui.scheme()).quiet })}>{props.start}</View>}
           <Edit
             {...menu.bind({ ref: (/** @type {any} */ n) => (field = n), onKey: keys })}
             value={search}

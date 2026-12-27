@@ -7,7 +7,7 @@ import { $signal, $read, $write, $flush, $task } from 'rrx-core';
 import { $active, View } from 'ren-core';
 import {
   Rui, Clock, manualClock, Stack, Row, Field, BASE_COLORS, BASE_THEME, themeOf,
-  Input, TextInput, Textarea, PasswordInput, NumberInput, CurrencyInput, currencyAffixes, currencyDecimals, PinInput, MaskInput, formatNumber, applyMask,
+  Text, Input, TextInput, Textarea, PasswordInput, NumberInput, CurrencyInput, currencyAffixes, currencyDecimals, PinInput, MaskInput, formatNumber, applyMask,
   Checkbox, Radio, Switch, Chip, SegmentedControl,
   Slider, AngleSlider, Rating, HueSlider, AlphaSlider, ColorPicker, parseColor, formatColor, FieldGroup, FileInput, Select,
 } from 'rui-core';
@@ -469,6 +469,13 @@ describe('rui-core text inputs on the DOM and on Skia', () => {
   });
 });
 
+/** The Switches' thumbs on the DOM: 12 px, in a track after the room before them. @param {any} dom @returns {any[]} */
+const knobs = dom => dom.nodes('View').filter((/** @type {any} */ n) => n.style.width === '12px' && n.style.height === '12px' && n.parentElement.style.overflow === 'hidden');
+/** How far a thumb is from its track's start. @param {any} knob */
+const leftOf = knob => parseFloat(knob.previousElementSibling.style.width);
+/** The first Switch's thumb on Skia. @param {any} skia */
+const skiaKnob = skia => items(skia, 0).find(n => n.style.width === 12 && n.style.height === 12);
+
 describe('rui-core choices on the DOM and on Skia', () => {
   it('Checkbox and Checkbox.Group toggle on presses', () => {
     const s = states();
@@ -539,7 +546,7 @@ describe('rui-core choices on the DOM and on Skia', () => {
           </Rui>
         </Clock>
       ));
-      const left = () => parseFloat(dom.nodes('View').find((/** @type {any} */ n) => n.style.position === 'absolute').style.left);
+      const left = () => leftOf(knobs(dom)[0]);
       const start = left();
       press(dom, skia, 'Slide');
       let t = 0;
@@ -604,8 +611,9 @@ describe('rui-core choices on the DOM and on Skia', () => {
     // A Switch is sm by default: an 18 px box; 18 high and 32 wide, its thumb 12 (2 px inside its border).
     const track = views.find((/** @type {any} */ n) => n.style.width === '32px');
     assert.deepEqual(box(track), [32, 18]);
-    const knob = views.find((/** @type {any} */ n) => n.style.position === 'absolute' && n.style.width === '12px');
-    assert.deepEqual([...box(knob), knob.style.top], [12, 12, '2px']);
+    const [knob] = knobs(dom);
+    assert.deepEqual([...box(knob), leftOf(knob)], [12, 12, 2]);
+    assert.equal(knob.parentElement.style.alignItems, 'center', 'as far from the top and the bottom');
     // The slider's thumb: 18 (the box less 4) with a 2 px ring; its marks solid dots `ratios.mark` (0.3) of it (5).
     const thumb = dom.nodes('Action').find((/** @type {any} */ n) => n.getAttribute('role') === 'slider');
     assert.deepEqual([...box(thumb), thumb.style.borderTopWidth], [18, 18, '2px']);
@@ -625,7 +633,7 @@ describe('rui-core choices on the DOM and on Skia', () => {
       </Clock>
     );
     const { dom, skia, dispose } = both(view);
-    const left = () => [parseFloat(dom.nodes('View').find((/** @type {any} */ n) => n.style.position === 'absolute').style.left), items(skia, 0).find(n => n.style.position === 1).getBoundingClientRect().left - items(skia, 5)[0].getBoundingClientRect().left];
+    const left = () => [leftOf(knobs(dom)[0]), skiaKnob(skia).getBoundingClientRect().left - items(skia, 5)[0].getBoundingClientRect().left];
     const [d0] = left();
     press(dom, skia, 'Slide');
     clock.advance(64);
@@ -736,9 +744,8 @@ describe('rui-core choices on the DOM and on Skia', () => {
       </Clock>
     );
     const { dom, skia, dispose } = both(view);
-    const absolute = () => dom.nodes('View').filter((/** @type {any} */ n) => n.style.position === 'absolute');
-    const [thumb0] = absolute().map((/** @type {any} */ n) => parseFloat(n.style.left));
-    const skiaThumb = () => items(skia, 0).find(n => n.style.position === 1).getBoundingClientRect().left;
+    const thumb0 = leftOf(knobs(dom)[0]);
+    const skiaThumb = () => skiaKnob(skia).getBoundingClientRect().left;
     const s0 = skiaThumb();
     // A timer's write flushes with no view being built: the slides start from the value's Watch.
     await new Promise((resolve, reject) =>
@@ -755,11 +762,26 @@ describe('rui-core choices on the DOM and on Skia', () => {
       }),
     );
     clock.advance(400);
-    const [thumb1, indicator] = absolute().map((/** @type {any} */ n, /** @type {number} */ i) => (i === 0 ? n.style.left : n.firstElementChild.style.width));
-    assert.ok(parseFloat(thumb1) > thumb0, 'the thumb slid on the DOM');
+    const indicator = dom.nodes('View').find((/** @type {any} */ n) => n.style.position === 'absolute').firstElementChild.style.width;
+    assert.ok(leftOf(knobs(dom)[0]) > thumb0, 'the thumb slid on the DOM');
     assert.ok(skiaThumb() > s0, 'and on Skia');
     assert.equal(indicator, '50%', 'the indicator slid to the second half');
     assert.equal(clock.pending(), 0, 'no frames once there');
+    dispose();
+  });
+
+  it('a field\'s sections are painted in their place, under what covers the field', () => {
+    const { dom, skia, dispose } = both(() => (
+      <Rui>
+        <TextInput defaultValue="one" start={<Text>a</Text>} />
+        <TextInput defaultValue="two" end={<Text>b</Text>} />
+        <TextInput defaultValue="six" start={<Text>c</Text>} end={<Text>d</Text>} />
+      </Rui>
+    ));
+    skia.skia.present();
+    const painted = () => skia.skia.commands().filter((/** @type {any[]} */ c) => c[0] === 'text').map((/** @type {any[]} */ c) => c[1]);
+    assert.deepEqual(painted(), ['a', 'one', 'two', 'b', 'c', 'six', 'd']);
+    assert.ok(dom.nodes('View').every((/** @type {any} */ n) => n.style.zIndex === ''), 'nothing raised on the DOM');
     dispose();
   });
 
@@ -992,12 +1014,12 @@ describe('rui-core choices on the DOM and on Skia', () => {
       </Clock>
     );
     const { dom, skia, dispose } = both(view);
-    const thumbs = () => dom.nodes('View').filter((/** @type {any} */ n) => n.style.position === 'absolute' && n.style.width === '12px');
+    const thumbs = () => knobs(dom);
     press(dom, skia, 'Quick');
     press(dom, skia, 'Calm');
     press(dom, skia, 'two');
     clock.advance(16 * 8);
-    const [quick, calm] = thumbs().map((/** @type {any} */ n) => parseFloat(n.style.left));
+    const [quick, calm] = thumbs().map(leftOf);
     assert.ok(calm < quick, 'calm (300 ms) is still on its way when quick (110 ms, the default) has arrived');
     assert.deepEqual(thumbs().map((/** @type {any} */ n) => n.style.borderTopWidth), ['0px', '0px'], 'a checked thumb: no hairline, the filled track frames it');
     const before = dom.nodes('View').find((/** @type {any} */ n) => n.parentElement.style.position === 'absolute' && n.style.width.endsWith('%'));

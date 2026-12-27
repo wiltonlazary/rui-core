@@ -8,8 +8,10 @@ import { pass } from './layout.jsx';
 import { $ui } from '../../theme/theme.jsx';
 import { $breakpoints, breakpointOf } from '../../theme/breakpoints.js';
 import { LAYERS } from '../../theme/layers.js';
+import { $flow } from '../flow.jsx';
 
-const ShellContext = $context(/** @type {Record<string, any>} */ ({}));
+/** What a Shell gives its parts: its props, and the way its columns run (null outside a Shell). @typedef {{ props: Record<string, any>, flow: ReturnType<typeof $flow> | null }} ShellState */
+const ShellContext = $context(/** @type {ShellState} */ ({ props: {}, flow: null }));
 
 /** A size in pixels. @param {any} v @param {number} fallback */
 const px = (v, fallback) => (typeof v === 'number' ? v : fallback);
@@ -64,6 +66,7 @@ function $shell(props) {
  */
 export function Shell(props) {
   const shell = $shell(props);
+  const flow = $flow();
   const style = styled(props, (theme, scheme) => {
     const column = (/** @type {'nav' | 'side'} */ name) => (shell.hidden(name) || shell.narrow() ? 0 : shell.size(name, 280));
     const bar = (/** @type {'header' | 'footer'} */ name) => (shell.present(name) ? shell.size(name, 56) : 0);
@@ -77,8 +80,9 @@ export function Shell(props) {
     };
   });
   return (
-    <ShellContext value={props}>
+    <ShellContext value={{ props, flow }}>
       <View {...pass(props)} style={style}>
+        {() => (read(props.bordered) === false || !(shell.present('nav') || shell.present('side')) ? null : flow.probe())}
         {props.children}
       </View>
     </ShellContext>
@@ -92,7 +96,9 @@ export function Shell(props) {
  * @param {Record<string, any>} props @param {{ column: any, row: any, side: 'Top' | 'Right' | 'Bottom' | 'Left', part?: 'nav' | 'side', role: string }} place its grid lines, the side of its line and its landmark
  */
 function part(props, place) {
-  const shell = /** @type {Record<string, any>} */ ($lookup(ShellContext));
+  const { props: shell, flow } = /** @type {ShellState} */ ($lookup(ShellContext));
+  /** The physical side of its line: a nav's and a side's change with the way the columns run. */
+  const side = () => (place.part === undefined || flow?.rtl() !== true ? place.side : place.side === 'Right' ? 'Left' : 'Right');
   const view = $shell(shell);
   const hidden = () => place.part !== undefined && view.hidden(place.part);
   // When narrow a nav or side lies over Main at the whole width.
@@ -105,7 +111,7 @@ function part(props, place) {
     minHeight: 0,
     overflow: 'hidden',
     ...(narrow() ? { zIndex: LAYERS.raised, background: pageColors(theme, scheme).body } : null),
-    ...(read(shell.bordered) === false || narrow() ? null : { [`border${place.side}`]: 1, borderColor: pageColors(theme, scheme).rule }),
+    ...(read(shell.bordered) === false || narrow() ? null : { [`border${side()}`]: 1, borderColor: pageColors(theme, scheme).rule }),
   }));
   return (
     <View role={place.role} {...pass(props)} hidden={hidden} style={style}>
@@ -132,7 +138,7 @@ function ShellFooter(props) {
 }
 /** The content, padded by the shell's `padding`: the `main` landmark. @param {Record<string, any>} props */
 function ShellMain(props) {
-  const shell = /** @type {Record<string, any>} */ ($lookup(ShellContext));
+  const { props: shell } = /** @type {ShellState} */ ($lookup(ShellContext));
   const style = styled(props, theme => ({ column: 2, row: 2, direction: 'column', minWidth: 0, minHeight: 0, padding: read(shell.padding) == null ? 0 : spacing(theme, read(shell.padding)) }));
   return (
     <View role="main" {...pass(props)} style={style}>

@@ -10,12 +10,12 @@ import { styled, pressLook } from '../../theme/style.js';
 import { $ui } from '../../theme/theme.jsx';
 import { variantColors, pageColors, spacing } from '../../theme/resolve.js';
 import { pass } from '../layout/layout.jsx';
-import { ChevronIcon } from '../buttons/icons.jsx';
+import { RowChevron } from '../buttons/icons.jsx';
 import { $follow } from '../misc/tween.js';
 import { MOTION } from '../../theme/motion.js';
 import { textual } from '../feedback/feedback.jsx';
 import { DECOR, state } from '../../theme/meaning.js';
-import { alongRow } from '../flow.jsx';
+import { alongRow, Lead } from '../flow.jsx';
 
 /**
  * @typedef {object} TreeItem
@@ -163,7 +163,7 @@ export function Tree(props) {
       const scheme = ui.scheme();
       const c = variantColors(theme, scheme, 'soft', undefined);
       return {
-        padding: [theme.spacing.xs / 2, theme.spacing.xs, theme.spacing.xs / 2, theme.spacing.xs + (depth - 1) * spacing(theme, read(props.indent), 'md')],
+        padding: [theme.spacing.xs / 2, theme.spacing.xs],
         border: 0,
         radius: theme.radius.sm,
         textAlign: 'start',
@@ -215,6 +215,7 @@ export function Tree(props) {
       focus(to);
     };
     const ref = (/** @type {any} */ el) => void nodes.set(item.value, el);
+    const lead = () => (depth - 1) * spacing(ui.theme(), read(props.indent), 'md');
     const content = props.renderItem
       ? props.renderItem({ item, depth, open: expanded, chosen: selected, branch: kids, handle: tree })
       : textual(item.label)
@@ -234,9 +235,12 @@ export function Tree(props) {
           onKey={onKey}
           style={/** @type {any} */ (style)}
         >
-          <View style={() => ({ direction: 'row', align: 'center', gap: ui.theme().control.iconGap })}>
-            {kids && read(props.chevrons) !== false ? <ChevronIcon size={() => ui.theme().sizes.glyph.sm} rotate={turn} color={() => (selected() ? variantColors(ui.theme(), ui.scheme(), 'soft', undefined).color : pageColors(ui.theme(), ui.scheme()).quiet)} /> : <View {...DECOR} style={() => ({ width: kids ? 0 : ui.theme().sizes.glyph.sm, shrink: 0 })} />}
+          <View style={{ direction: 'row' }}>
+          {depth > 1 ? <Lead by={lead} /> : null}
+          <View style={() => ({ direction: 'row', align: 'center', grow: 1, minWidth: 0, gap: ui.theme().control.iconGap })}>
+            {kids && read(props.chevrons) !== false ? <RowChevron size={() => ui.theme().sizes.glyph.sm} rotate={turn} color={() => (selected() ? variantColors(ui.theme(), ui.scheme(), 'soft', undefined).color : pageColors(ui.theme(), ui.scheme()).quiet)} /> : <View {...DECOR} style={() => ({ width: kids ? 0 : ui.theme().sizes.glyph.sm, shrink: 0 })} />}
             {content}
+          </View>
           </View>
         </Action>
         {kids ? (

@@ -9,6 +9,7 @@ import { $ui } from '../../theme/theme.jsx';
 import { pageColors, radiusOf, sized, colorOf } from '../../theme/resolve.js';
 import { chevronFigures, crossFigures } from '../overlays/shared.jsx';
 import { flag, named, state } from '../../theme/meaning.js';
+import { Lead } from '../flow.jsx';
 import { insetOf, disabledLook, sizeOf } from '../inputs/shared.js';
 import { Field, outerOf, invalidOf, $nameOf } from '../inputs/field.jsx';
 import { labelsIn } from '../../theme/labels.js';
@@ -34,6 +35,7 @@ function borderOf(theme, scheme, state) {
  * @param {Record<string, any>} props
  */
 export function FieldBox(props) {
+  const ui = $ui();
   const size = () => sizeOf(read(props.size));
   const style = styled(props, (theme, scheme) => {
     const page = pageColors(theme, scheme);
@@ -68,9 +70,10 @@ export function FieldBox(props) {
     }));
     return <View style={s}>{content}</View>;
   };
+  /** The text's inset from an edge with no section at it. */
+  const inset = () => insetOf(ui.theme(), ui.theme().sizes.control[size()]);
   const inner = styled({}, theme => {
     const h = theme.sizes.control[size()];
-    const pad = insetOf(theme, h);
     // Tags wrap `control.labelGap / 2` apart, the same inside the field's edge.
     const gap = read(props.multiline) ? theme.control.labelGap / 2 : 0;
     return {
@@ -82,15 +85,15 @@ export function FieldBox(props) {
       align: 'center',
       wrap: read(props.multiline) === true,
       gap,
-      padding: [gap, props.end === undefined ? pad : 0, gap, props.start === undefined ? pad : 0],
+      padding: [gap, 0],
       ...(read(props.multiline) ? { minHeight: h - 2 } : { height: '100%' }),
     };
   });
   return (
     <View ref={props.ref} style={style} onPointerDown={props.onPointerDown} onPointerUp={props.onPointerUp} onPointerCancel={props.onPointerCancel} onPress={props.onPress} onKey={props.onKey}>
-      {props.start === undefined ? null : section(props.start, false)}
+      {props.start === undefined ? <Lead by={inset} /> : section(props.start, false)}
       <View style={inner}>{props.children}</View>
-      {props.end === undefined ? null : section(props.end, props.onPointerDown !== undefined)}
+      {props.end === undefined ? <Lead by={inset} /> : section(props.end, props.onPointerDown !== undefined)}
     </View>
   );
 }

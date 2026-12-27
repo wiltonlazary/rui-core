@@ -12,6 +12,7 @@ import { Field, outerOf, invalidOf, $fieldName } from './field.jsx';
 import { fileText, clearedFiles } from './file-value.js';
 import { sizeOf, $value, fieldColors, insetOf, disabledLook } from './shared.js';
 import { flag } from '../../theme/meaning.js';
+import { Lead } from '../flow.jsx';
 import { labelsIn } from '../../theme/labels.js';
 
 /**
@@ -59,14 +60,13 @@ export function FileInput(props) {
   });
   const press = styled({}, (theme, scheme) => {
     const c = fieldColors(theme, scheme, read(props.variant), { error: invalidOf(read(props.error), read(props.invalid)), disabled: read(props.disabled) === true });
-    const pad = insetOf(theme, theme.sizes.control[size()]);
     return {
       grow: 1,
       shrink: 1,
       width: 0,
       minWidth: 0,
       height: '100%',
-      padding: [0, props.end === undefined ? pad : 0, 0, props.start === undefined ? pad : 0],
+      padding: 0,
       border: 0,
       radius: 0,
       ring: false,
@@ -83,6 +83,8 @@ export function FileInput(props) {
     const s = styled({}, () => ({ width: ui.theme().sizes.control[size()], height: '100%', shrink: 0, align: 'center', justify: 'center', color: pageColors(ui.theme(), ui.scheme()).quiet }));
     return <View style={s}>{content}</View>;
   };
+  /** The text's inset from an edge with no section at it. */
+  const inset = () => insetOf(ui.theme(), ui.theme().sizes.control[size()]);
   const names = () => fileText(files(), typeof props.countText === 'function' ? props.countText : labelsIn().files, labelsIn().file);
   const shown = () => (empty() ? String(read(props.placeholder) ?? '') : names());
   const custom = typeof props.renderValue === 'function';
@@ -100,7 +102,9 @@ export function FileInput(props) {
       <View style={box}>
         {props.start === undefined ? null : section(props.start)}
         <Action ref={props.ref} label={() => read(props.label) ?? read(props.placeholder) ?? shown()} {...(props.label === undefined && props['aria-label'] === undefined ? $fieldName(props) : null)} aria-disabled={flag(props.disabled)} aria-required={flag(props.required)} aria-invalid={flag(() => invalidOf(read(props.error), read(props.invalid)))} onPress={choose} style={press}>
+          {props.start === undefined ? <Lead by={inset} /> : null}
           {value}
+          {props.end === undefined ? <Lead by={inset} /> : null}
         </Action>
         <Show when={() => read(props.clearable) === true && !empty() && !off()}>
           <CloseButton size="sm" label={() => labelsIn().clear} onPress={() => model.set(clearedFiles(multiple()))} mr="xs" />

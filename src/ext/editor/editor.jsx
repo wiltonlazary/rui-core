@@ -34,6 +34,7 @@ import { Popover } from '../../core/overlays/index.js';
 import { ColorPicker, parseColor, formatColor } from '../../core/inputs/index.js';
 import { Swatch } from '../../core/data/index.js';
 import { DECOR, flag, state } from '../../theme/meaning.js';
+import { Lead } from '../../core/flow.jsx';
 import { $fieldName } from '../../core/inputs/field.jsx';
 import { $editMenu } from '../../core/inputs/edit-menu.jsx';
 
@@ -717,13 +718,15 @@ function EditorContent(props) {
       const page = pageColors(theme, scheme);
       /** @type {Record<string, any>} */
       // A document's text: selectable (and pressed to its character) under an app's root too.
-      const s = { direction: 'row', align: 'start', minWidth: 0, ...textOf(theme, b), select: 'text', cursor: editor.editable() ? 'text' : 'default', padding: [0, 0, 0, indentOf()] };
+      const s = { direction: 'row', align: 'start', minWidth: 0, ...textOf(theme, b), select: 'text', cursor: editor.editable() ? 'text' : 'default' };
       if (b.type === 'rule') Object.assign(s, { padding: [theme.spacing.xs, 0], cursor: 'default' });
-      if (b.type === 'quote') Object.assign(s, { border: 0, padding: [0, 0, 0, theme.spacing.md], background: 'transparent' });
+      if (b.type === 'quote') Object.assign(s, { border: 0, background: 'transparent' });
       if (b.type === 'code') Object.assign(s, { padding: [theme.spacing.xs, theme.spacing.sm], radius: radiusOf(theme, 'sm'), background: page.sunken, color: page.text });
       return s;
     });
-    const bar = styled({}, (theme, scheme) => ({ position: 'absolute', left: 0, top: 0, bottom: 0, width: theme.sizes.divider.lg, background: pageColors(theme, scheme).edge }));
+    // A quote's line, in the room at the start of its row, as high as the row.
+    const quoted = styled({}, theme => ({ direction: 'row', align: 'stretch', self: 'stretch', width: theme.spacing.md, shrink: 0 }));
+    const bar = styled({}, (theme, scheme) => ({ width: theme.sizes.divider.lg, shrink: 0, background: pageColors(theme, scheme).edge }));
     const marker = () => (isList(item().type) ? markerOf(editor.doc().blocks, id).text : null);
     const indentOf = () => (isList(item().type) ? markerOf(editor.doc().blocks, id).depth * ui.theme().spacing.lg : 0);
     const editing = () => editor.active() === id && editor.editable();
@@ -792,7 +795,7 @@ function EditorContent(props) {
     const line = styled({}, (theme, scheme) => ({ grow: 1, height: 1, background: pageColors(theme, scheme).border }));
     return (
       <View role={() => ROLES[item().type]} aria-level={() => (item().type === 'heading' ? item().level : undefined)} style={shell} onPress={onPress}>
-        {() => (item().type === 'quote' ? <View {...DECOR} style={bar} /> : item().type === 'rule' ? <View {...DECOR} style={line} /> : null)}
+        {() => (item().type === 'quote' ? <View {...DECOR} style={quoted}><View style={bar} /></View> : indentOf() > 0 ? <Lead by={indentOf} /> : item().type === 'rule' ? <View {...DECOR} style={line} /> : null)}
         {() => {
           const m = marker();
           return m === null ? null : <Label {...DECOR} text={m} style={() => ({ width: ui.theme().spacing.lg, shrink: 0, select: 'none' })} />;

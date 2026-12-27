@@ -117,12 +117,13 @@ describe('rui-core data display on the DOM and on Skia', () => {
     assert.equal(dom.nodes('Shape').length, 1, 'the placeholder silhouette');
     assert.equal(dom.nodes('Image')[0].getAttribute('src'), 'avatar.png');
     assert.ok(skia.skia.commands().some((/** @type {any[]} */ c) => c[0] === 'image' && c[1] === 'avatar.png'));
-    const at = dom.nodes('View').find((/** @type {any} */ n) => n.textContent === 'AT');
-    assert.equal(at.style.marginLeft, '-12px', 'group: overlapping by ratios.mark of the side (40 × 0.3)');
+    const at = dom.nodes('View').findLast((/** @type {any} */ n) => n.textContent === 'AT');
+    const place = dom.nodes('View').find((/** @type {any} */ n) => n.textContent === 'AT' && n.style.justifyContent === 'flex-end');
+    assert.equal(place.style.width, `${40 - 12}px`, 'group: overlapping by ratios.mark of the side (40 × 0.3)');
     assert.ok(/px/.test(at.style.boxShadow), 'group: set apart by a shadow');
     assert.ok(!at.style.borderTopWidth || at.style.borderTopWidth === '0px', 'group: no ring');
     const gh = dom.nodes('View').find((/** @type {any} */ n) => n.textContent === 'GH');
-    assert.ok(!gh.style.marginLeft || gh.style.marginLeft === '0px', 'the first lies over nothing');
+    assert.equal(gh.style.width, '40px', 'the first lies over nothing: the whole of its place');
     const ada = dom.nodes('View').find((/** @type {any} */ n) => n.textContent === 'AL');
     assert.deepEqual([ada.style.fontSize, ada.style.fontWeight, ada.style.borderTopLeftRadius], ['17px', '600', '9999px'], 'initials: 40 × ratios.glyph, strong; a circle');
     dispose();
@@ -342,9 +343,9 @@ describe('rui-core data display on the DOM and on Skia', () => {
       </Clock>
     );
     const { dom, skia, dispose } = both(view);
-    const chevron = () => dom.nodes('Shape')[0].querySelector('path').getAttribute('d');
-    const closed = chevron();
-    assert.equal(dom.nodes('Shape')[0].style.rotate, '', 'closed: not turned');
+    /** The chevron's middle point, its tip: [DOM, Skia]. */
+    const tips = () => [dom.nodes('Shape')[0].querySelector('path').getAttribute('d').match(/-?[\d.]+/g).map(Number), items(skia, KIND.Shape)[0].shapes[0].points].map(p => [p[2], p[3]].map(Math.round));
+    assert.deepEqual(tips(), [[6, 8], [6, 8]], 'closed: it points to the row\'s start');
     click(dom, 'X');
     skia.press('X');
     click(dom, 'Y');
@@ -352,9 +353,7 @@ describe('rui-core data display on the DOM and on Skia', () => {
     clock.advance(300);
     assert.equal(dom.text(), 'X x panel Y y panel');
     assert.equal(skia.text(), 'X x panel Y y panel');
-    assert.equal(chevron(), closed, 'one drawing');
-    assert.equal(dom.nodes('Shape')[0].style.rotate, '-90deg', 'the start-pointing chevron turned down by the style');
-    assert.deepEqual(items(skia, KIND.Shape).slice(0, 2).map(n => n.style.rotate), [-90, -90], 'turned on Skia too');
+    assert.deepEqual(tips(), [[8, 10], [8, 10]], 'open: turned 90 degrees to point down, on both');
     dispose();
   });
 
@@ -374,7 +373,7 @@ describe('rui-core data display on the DOM and on Skia', () => {
     ));
     clock.advance(300);
     assert.equal(dom.text(), 'X x panel');
-    assert.equal(dom.nodes('Shape')[0].style.rotate, '', 'open, not turned');
+    assert.match(dom.nodes('Shape')[0].querySelector('path').getAttribute('d'), /L\s*10\.4[ ,]+8/, 'open, still pointing to the row\'s end');
     dispose();
   });
 
@@ -404,9 +403,9 @@ describe('rui-core data display on the DOM and on Skia', () => {
     ));
     const root = (/** @type {string} */ v) => dom.nodes('Action').find((/** @type {any} */ n) => n.textContent === `${v} a`).parentElement.parentElement;
     const rules = (/** @type {string} */ v) => [...root(v).querySelectorAll('[aria-hidden="true"]')].filter((/** @type {any} */ n) => n.style.height === '1px').length;
-    assert.equal(dom.nodes('Shape')[0].style.width, '24px', 'chevron={{ size }}');
-    assert.equal(items(skia, KIND.Shape)[0].style.width, 24, 'the same on Skia');
-    assert.equal(dom.nodes('Shape')[2].style.width, '16px', 'the chevron at 16 by default');
+    assert.equal(dom.nodes('Shape')[0].parentElement.style.width, '24px', 'chevron={{ size }}');
+    assert.equal(items(skia, KIND.Shape)[0].parent.style.width, 24, 'the same on Skia');
+    assert.equal(dom.nodes('Shape')[2].parentElement.style.width, '16px', 'the chevron at 16 by default');
     assert.deepEqual([rules('plain'), rules('boxed'), rules('soft'), rules('split')], [1, 1, 0, 0], 'a rule between items, none after the last');
     assert.equal(root('boxed').style.borderTopWidth, '1px', 'boxed: one bordered box');
     const [softA, softB] = [...root('soft').children];
@@ -453,21 +452,21 @@ describe('rui-core data display on the DOM and on Skia', () => {
     assert.deepEqual([onSkia.style.paddingTop, onSkia.style.paddingLeft, onSkia.style.paddingBottom], [y, x, y], 'the same on Skia');
     const d = (/** @type {number} */ i) => dom.nodes('Shape')[i].querySelector('path').getAttribute('d');
     const g = t.sizes.glyph.md;
-    assert.equal(dom.nodes('Shape')[0].style.width, `${g}px`, 'the chevron: sizes.glyph.md');
+    assert.equal(dom.nodes('Shape')[0].parentElement.style.width, `${g}px`, 'the chevron: sizes.glyph.md');
     // At rest: the end one's tip at the right middle, the start one's at the left middle.
     assert.match(d(0), new RegExp(`L\\s*${g * 0.65}[ ,]+${g * 0.5}`), 'points toward the end');
     assert.match(d(1), new RegExp(`L\\s*${g * 0.35}[ ,]+${g * 0.5}`), 'points toward the start');
-    assert.deepEqual([dom.nodes('Shape')[0].style.rotate, dom.nodes('Shape')[1].style.rotate], ['', ''], 'closed: not turned');
     click(dom, 'End');
     skia.press('End');
     click(dom, 'Start');
     skia.press('Start');
     clock.advance(300);
-    assert.deepEqual([dom.nodes('Shape')[0].style.rotate, dom.nodes('Shape')[1].style.rotate], ['90deg', '-90deg'], 'open: both turned 90 degrees to point down');
-    assert.deepEqual(items(skia, KIND.Shape).slice(0, 2).map(n => n.style.rotate), [90, -90], 'the same turn on Skia');
+    for (const i of [0, 1]) assert.match(d(i), new RegExp(`L\\s*${g * 0.5}[ ,]+${g * 0.65}`), 'open: both turned 90 degrees to point down');
+    assert.deepEqual(items(skia, KIND.Shape).slice(0, 2).map(n => n.shapes[0].points.slice(2, 4).map(Math.round)), Array(2).fill([g * 0.5, Math.round(g * 0.65)]), 'the same turn on Skia');
     const panels = [...dom.document.querySelectorAll('[role="region"]')];
     assert.equal(panels[0].style.paddingLeft, `${x}px`, 'end chevron: the panel in by optionPad x');
-    assert.equal(panels[1].style.paddingLeft, `${x + g + t.control.iconGap}px`, 'start chevron: the panel under the label, past the chevron');
+    assert.equal(panels[1].style.paddingLeft, `${x}px`);
+    assert.equal(panels[1].firstElementChild.firstElementChild.style.width, `${g + t.control.iconGap}px`, 'start chevron: the panel under the label, past the chevron');
     dispose();
   });
 

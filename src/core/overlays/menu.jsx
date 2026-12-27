@@ -322,7 +322,7 @@ export function MenuDivider(props) {
 
 /**
  * A branch (Menu.Branch): an item named `label` in its menu (with `start`,
- * `end` in place of its end-pointing chevron, `color`, `disabled`) that
+ * `end` in place of its chevron, `color`, `disabled`) that
  * opens a menu of its own beside it holding its children, the items (`at`
  * 'right-start', `offset` half of `theme.control.panelPad`, and `width`,
  * `shadow`, `radius` for that menu). Hovering the item opens it after
@@ -395,7 +395,7 @@ export function MenuBranch(props) {
             itemRef={(/** @type {any} */ n) => branch.setTrigger(n)}
             onPress={open}
             onKey={onKey}
-            end={props.end ?? <Chevron point="end" size={() => ui.theme().sizes.glyph.sm} color={() => pageColors(ui.theme(), ui.scheme()).quiet} />}
+            end={props.end ?? <Chevron point="over" size={() => ui.theme().sizes.glyph.sm} color={() => pageColors(ui.theme(), ui.scheme()).quiet} />}
           >
             {props.label}
           </MenuItem>

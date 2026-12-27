@@ -1263,7 +1263,7 @@ describe('Popover against the viewport', () => {
     const a = s.box(arrow);
     assert.ok(Math.abs(a.x + a.width / 2 - (trigger().x + trigger().width / 2)) <= 1.5, 'at the trigger\'s center on Skia (within the border)');
     const along = d.nodes('Shape')[0].parentElement;
-    assert.equal(css(along).padding, `0px 0px 0px ${arrow.parent.style.paddingLeft}px`, "the same place on the DOM");
+    assert.equal(css(along.firstElementChild).left, `${arrow.style.left}px`, 'the same place on the DOM');
     dispose();
     const clock = manualClock();
     const view = app(clock, () => (

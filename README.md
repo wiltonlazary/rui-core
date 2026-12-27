@@ -643,11 +643,14 @@ focus: a ScrollBox at -1 is a skip link's target, focused by its ref's
 - Right to left (ren-core's `dir`, on a component or anywhere above it) the
   rows mirror, and with them what goes along a row: a drag (Panes, Sortable,
   Carousel, ScrollRow), a pressed star, the strip of a Carousel or a
-  Marquee, and the arrow keys, which go the way they point. A component
-  reads the way from its layout: when it is laid out, resized or used, so
-  after a live change of `dir` a Carousel resting past its first slide takes
-  its place at its next resize or use. Sliders, Compare, charts, the panels'
-  `left` and `right` sides and a component's own insets stay physical.
+  Marquee, and the arrow keys, which go the way they point. A component's
+  looks mirror too: a tree's levels, the room at a row's start or end, the
+  lines between columns, and the glyphs that point along a row
+  (Pagination's, a calendar's, a closed branch's); `ChevronIcon` turns as it
+  is told. A live change of `dir` turns them at once. Sliders, Compare,
+  charts, Gantt, a Book, a submenu (it opens to the right), the panels'
+  `left` and `right` sides and the insets you give stay physical, and code
+  reads left to right.
 - Hooks are rrx-core operations (`$open`, …).
 
 ## Tests

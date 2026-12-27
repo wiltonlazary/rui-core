@@ -23,20 +23,23 @@ const view = (props, scheme) => () => (
   </Rui>
 );
 
-/** The Skia items of the child, the point and the mark. @param {any} skia */
+/** The Skia items of the child, the row across it, the point and the mark. @param {any} skia */
 function skiaParts(skia) {
   const views = items(skia, KIND.View);
   const child = views.find(v => v.style.width === W);
-  // The point: the item of no size the mark is centered on.
-  const point = views.find(v => v.style.width === 0 && v.style.height === 0);
+  // The point: the item of no size the mark is centered on, in the one the offset shifts it by.
+  const point = views.findLast(v => v.style.width === 0 && v.style.height === 0);
   const mark = views.find(v => v.parent === point && point !== undefined) ?? null;
-  return { child, point, mark };
+  // The row across the child both stand in.
+  const row = views.find(v => v.style.position === 1);
+  return { child, row, point, mark };
 }
 
-/** The DOM nodes of the point and the mark. @param {any} dom */
+/** The DOM nodes of the row across the child, the room before the anchor, the point and the mark. @param {any} dom */
 function domParts(dom) {
-  const point = dom.nodes('View').find((/** @type {any} */ n) => n.style.position === 'absolute');
-  return { point, mark: point?.firstElementChild ?? null };
+  const row = dom.nodes('View').find((/** @type {any} */ n) => n.style.position === 'absolute');
+  const point = dom.nodes('View').findLast((/** @type {any} */ n) => n.style.width === '0px' && n.style.height === '0px');
+  return { row, before: row?.firstElementChild ?? null, point, mark: point?.firstElementChild ?? null };
 }
 
 /** The mark's center relative to the child's box on Skia. @param {any} skia */
@@ -61,7 +64,7 @@ describe('Dot', () => {
     assert.deepEqual(at, [W, 0]);
     assert.deepEqual([skia.mark.getBoundingClientRect().width, skia.mark.getBoundingClientRect().height], [8, 8]);
     assert.equal(skia.mark.style.radiusTopLeft, BASE_THEME.radius.round, 'round');
-    assert.deepEqual([dom.point.style.left, dom.point.style.top], ['100%', '0%']);
+    assert.deepEqual([dom.before.style.width, dom.row.style.top], ['100%', '0%']);
     assert.deepEqual([dom.point.style.width, dom.point.style.height], ['0px', '0px']);
     assert.equal(dom.mark.style.width, '8px');
     assert.equal(dom.point.style.justifyContent, 'center', 'the mark is centered on the point');
@@ -73,7 +76,7 @@ describe('Dot', () => {
     assert.deepEqual(place({ anchor: { y: 1 } }).center, [W, H], 'x keeps its default, 1');
     assert.deepEqual(place({ anchor: { x: 2, y: -1 } }).center, [W, 0], 'clamped to { x: 1, y: 0 }');
     const { dom } = place({ anchor: { x: 0.5, y: 1 } });
-    assert.deepEqual([dom.point.style.left, dom.point.style.top], ['50%', '100%']);
+    assert.deepEqual([dom.before.style.width, dom.row.style.top], ['50%', '100%']);
   });
 
   it('offset moves a corner in on both axes, an edge midpoint across its edge, the center not at all', () => {
@@ -139,7 +142,7 @@ describe('Dot', () => {
     const px = place({ size: 11, anchor: { x: 0, y: 1 } });
     assert.equal(px.skia.mark.getBoundingClientRect().width, 11);
     assert.deepEqual(px.center, [0, H], 'placed by its center at any size');
-    assert.equal(place({}).dom.point.style.zIndex, String(LAYERS.raised));
-    assert.equal(place({ layer: 44 }).skia.point.style.zIndex, 44);
+    assert.equal(place({}).dom.row.style.zIndex, String(LAYERS.raised));
+    assert.equal(place({ layer: 44 }).skia.row.style.zIndex, 44);
   });
 });

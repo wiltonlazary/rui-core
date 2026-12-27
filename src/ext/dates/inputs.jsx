@@ -92,8 +92,8 @@ function field(props, o) {
       grow: 1,
       height: '100%',
       minHeight: 0,
-      // The text inset from the start by the field's inset ratio of its height.
-      padding: [0, theme.spacing.xs, 0, Math.round(height(theme) * theme.ratios.inset)],
+      // The text inset from the field's edges by its inset ratio of its height.
+      padding: [0, Math.round(height(theme) * theme.ratios.inset)],
       border: 0,
       radius: 0,
       ring: false,

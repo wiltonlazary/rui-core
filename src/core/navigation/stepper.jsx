@@ -154,7 +154,7 @@ export function Stepper(props) {
       const t = thickness();
       const shared = { radius: theme.radius.round, background: pageColors(theme, scheme).track, overflow: 'hidden', shrink: 0 };
       return vertical()
-        ? { ...shared, width: t, minHeight: theme.spacing.lg, margin: [theme.control.labelGap, 0, theme.control.labelGap, (chip() - t) / 2] }
+        ? { ...shared, width: t, minHeight: theme.spacing.lg, margin: [theme.control.labelGap, 0] }
         : { ...shared, height: t, grow: 1, shrink: 1, minWidth: theme.spacing.md, margin: [0, theme.control.iconGap], self: 'center' };
     });
     const fill = () => {
@@ -162,11 +162,13 @@ export function Stepper(props) {
       const background = colorOf(ui.theme(), ui.scheme(), tone(stage));
       return vertical() ? { width: '100%', height: full ? '100%' : 0, background } : { height: '100%', width: full ? '100%' : 0, background };
     };
-    return (
+    const line = (
       <View {...DECOR} style={outer}>
         <View style={/** @type {any} */ (fill)} />
       </View>
     );
+    // Down a column it runs under the middle of the chips.
+    return vertical() ? <View style={() => ({ width: chip(), direction: 'column', align: 'center', shrink: 0 })}>{line}</View> : line;
   };
 
   const list = () => ({

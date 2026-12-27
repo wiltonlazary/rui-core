@@ -390,7 +390,8 @@ function TimelineItem(props) {
     const p = paint();
     return { width: 0, grow: 1, minHeight: 0, borderLeft: width(), borderStyle: read(props.line) ?? 'solid', borderColor: lineActive() ? p.color : p.line };
   };
-  const style = styled(props, () => ({ direction: 'row', align: 'stretch' }));
+  // The rail and the content stand a step apart, whichever comes first.
+  const style = styled(props, theme => ({ direction: 'row', align: 'stretch', gap: theme.spacing.md }));
   const rail = (
     <View {...DECOR} style={() => ({ direction: 'column', align: 'center', width: size(), shrink: 0 })}>
       <View style={marker}>{(mark => (textual(mark) ? <Label text={mark} /> : mark))(props.marker !== undefined ? props.marker : t.marker)}</View>
@@ -403,7 +404,7 @@ function TimelineItem(props) {
         direction: 'column',
         grow: 1,
         minWidth: 0,
-        padding: [0, right() ? theme.spacing.md : 0, last ? 0 : theme.spacing.xl, right() ? 0 : theme.spacing.md],
+        padding: [0, 0, last ? 0 : theme.spacing.xl, 0],
         align: right() ? 'end' : 'start',
         textAlign: right() ? 'end' : 'start',
       }))}

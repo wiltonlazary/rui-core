@@ -8,6 +8,7 @@ import { Shape, read } from 'ren-core';
 import { $ui } from '../../theme/theme.jsx';
 import { colorOf, pageColors } from '../../theme/resolve.js';
 import { styled } from '../../theme/style.js';
+import { Onward, turned } from '../flow.jsx';
 
 /** @typedef {Record<string, any>} Figure */
 
@@ -20,25 +21,6 @@ export function inkOf(ui, color) {
   const theme = ui.theme();
   const scheme = ui.scheme();
   return c == null ? pageColors(theme, scheme).text : c === 'quiet' ? pageColors(theme, scheme).quiet : colorOf(theme, scheme, c);
-}
-
-/**
- * Points (x, y pairs, 0 to 1 of the box) turned `degrees` clockwise about
- * the center and scaled to `size`.
- * @param {readonly number[]} unit @param {number} size @param {number} degrees
- */
-export function turned(unit, size, degrees) {
-  const a = (degrees * Math.PI) / 180;
-  const cos = Math.cos(a);
-  const sin = Math.sin(a);
-  const out = new Array(unit.length);
-  for (let i = 0; i < unit.length; i += 2) {
-    const x = unit[i] - 0.5;
-    const y = unit[i + 1] - 0.5;
-    out[i] = (x * cos - y * sin + 0.5) * size;
-    out[i + 1] = (x * sin + y * cos + 0.5) * size;
-  }
-  return out;
 }
 
 /**
@@ -62,6 +44,13 @@ function icon(props, figures, turn) {
 
 /** The stroke of an icon: `stroke`, or a width that grows with the size. @param {Record<string, any>} props @param {number} size */
 const strokeOf = (props, size) => Number(read(props.stroke) ?? Math.max(1.5, Math.round(size / 8)));
+
+/** An icon that points along its row, drawn for a row that runs left to right. @param {Record<string, any>} props @param {(size: number, color: string) => Figure[]} figures */
+function along(props, figures) {
+  const ui = $ui();
+  const size = () => Number(read(props.size) ?? ui.theme().sizes.glyph.md);
+  return <Onward size={size} shapes={() => figures(size(), inkOf(ui, props.color))} style={styled(props, () => ({}))} />;
+}
 
 /** An X. @param {Record<string, any>} props */
 export function CloseIcon(props) {
@@ -91,17 +80,26 @@ export function CheckIcon(props) {
  * @param {Record<string, any>} props
  */
 export function ChevronIcon(props) {
-  return icon(
-    props,
-    (size, color) => {
-      const stroke = strokeOf(props, size);
-      /** @type {Figure[]} */
-      const out = [{ kind: 'path', points: turned([0.25, 0.37, 0.5, 0.62, 0.75, 0.37], size, 0), color, stroke }];
-      if (read(props.edge)) out.push({ kind: 'path', points: turned([0.25, 0.76, 0.75, 0.76], size, 0), color, stroke });
-      return out;
-    },
-    () => Number(read(props.rotate) ?? 0),
-  );
+  return icon(props, chevron(props, () => 0), () => Number(read(props.rotate) ?? 0));
+}
+
+/** A chevron's figures, drawn turned `degrees()`. @param {Record<string, any>} props @param {() => number} degrees */
+const chevron = (props, degrees) => (/** @type {number} */ size, /** @type {string} */ color) => {
+  const stroke = strokeOf(props, size);
+  /** @type {Figure[]} */
+  const out = [{ kind: 'path', points: turned([0.25, 0.37, 0.5, 0.62, 0.75, 0.37], size, degrees()), color, stroke }];
+  if (read(props.edge)) out.push({ kind: 'path', points: turned([0.25, 0.76, 0.75, 0.76], size, degrees()), color, stroke });
+  return out;
+};
+
+/**
+ * ChevronIcon along a row: `rotate` as it is left to right (-90 points to the
+ * row's end, 90 to its start), mirrored in a row that runs right to left.
+ * Internal: ChevronIcon turns the way it is told.
+ * @param {Record<string, any>} props
+ */
+export function RowChevron(props) {
+  return along(props, chevron(props, () => Number(read(props.rotate) ?? 0)));
 }
 
 /**
@@ -111,7 +109,7 @@ export function ChevronIcon(props) {
  * @param {Record<string, any>} props @param {number} dir
  */
 function pointer(props, dir) {
-  return icon(props, (size, color) => {
+  return along(props, (size, color) => {
     const stroke = strokeOf(props, size);
     const degrees = read(props.orientation) === 'vertical' ? 90 : 0;
     /** A point of the end-pointing figure, mirrored for the start. @param {number[]} unit */

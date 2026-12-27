@@ -15,7 +15,7 @@ import { $barRoom } from '../../ext/more/shared.js';
 import { DECOR } from '../../theme/meaning.js';
 import { $reducedMotion } from '../../hooks/platform.js';
 import { labelsIn } from '../../theme/labels.js';
-import { $flow, mirrored } from '../flow.jsx';
+import { $flow, mirrored, Lead } from '../flow.jsx';
 
 /**
  * A line between content: `orientation` (horizontal or vertical), `size`
@@ -115,6 +115,7 @@ export function ScrollBox(props) {
 
 /** A ScrollBox, as high as its content up to `maxHeight` when it `fit`s. @param {Record<string, any>} props @param {boolean} fit */
 function scrollBox(props, fit) {
+  const ui = $ui();
   /** @type {any} */
   let node = null;
   const ask = props.onEnd == null ? null : $endOf(props, () => node);
@@ -137,12 +138,13 @@ function scrollBox(props, fit) {
     ask?.();
   };
   const bars = (/** @type {any} */ theme, /** @type {'light' | 'dark'} */ scheme) => barsOf(read(props.bars), theme, scheme);
-  const look = styled(props, (theme, scheme) => ({ shrink: 0, ...bars(theme, scheme), ...(read(props.gutter) ? { padding: [0, theme.spacing.xs, 0, 0] } : null), ...fitted() }));
+  const look = styled(props, (theme, scheme) => ({ shrink: 0, ...bars(theme, scheme), ...fitted() }));
   // The View measured stands between the box and its children: it lays them out as the box says.
   const inner = () => {
     const { direction, gap, align } = look();
     return { shrink: 0, ...(direction === undefined ? null : { direction }), ...(gap === undefined ? null : { gap }), ...(align === undefined ? null : { align }) };
   };
+  const held = ask === null && !fit && props.gutter === undefined ? props.children : <View onResize={resized} style={props.gutter === undefined ? inner : () => ({ ...inner(), grow: 1, minWidth: 0 })}>{props.children}</View>;
   return (
     <Scroll
       {...pass(props)}
@@ -156,7 +158,8 @@ function scrollBox(props, fit) {
       {...(ask === null ? null : { onResize: ask })}
       style={look}
     >
-      {ask === null && !fit ? props.children : <View onResize={resized} style={inner}>{props.children}</View>}
+      {/* The gutter: room between the content and the bar, at the row's end as the bar is. */}
+      {props.gutter === undefined ? held : <View style={{ direction: 'row', align: 'stretch', shrink: 0 }}>{held}<Lead by={() => (read(props.gutter) ? ui.theme().spacing.xs : 0)} /></View>}
     </Scroll>
   );
 }

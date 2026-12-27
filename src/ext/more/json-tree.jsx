@@ -2,7 +2,7 @@
 // collapsed by a press (or the keys), values colored by their type, a
 // value copied on press.
 
-import { View, Label, Action, Shape, Show, For, read, $active, $signal, $read, $write, $untrack } from 'ren-core';
+import { View, Label, Action, Show, For, read, $active, $signal, $read, $write, $untrack } from 'ren-core';
 import { $ui } from '../../theme/theme.jsx';
 import { styled, pressLook } from '../../theme/style.js';
 import { colorOf, pageColors } from '../../theme/resolve.js';
@@ -10,7 +10,7 @@ import { pass } from '../../core/layout/layout.jsx';
 import { keyOf } from '../../core/overlays/shared.jsx';
 import { DECOR, state } from '../../theme/meaning.js';
 import { labelsIn } from '../../theme/labels.js';
-import { alongRow } from '../../core/flow.jsx';
+import { alongRow, Lead, Onward } from '../../core/flow.jsx';
 
 /** The type of a JSON value, for its color. @param {any} v @returns {'string' | 'number' | 'boolean' | 'null' | 'array' | 'object' | 'other'} */
 export function jsonType(v) {
@@ -121,11 +121,14 @@ export function JsonTree(props) {
    */
   const Node = (value, key, path, depth) => {
     const type = jsonType(value);
-    const rowStyle = /** @returns {Record<string, any>} */ () => ({ direction: 'row', align: 'center', gap: ui.theme().control.iconGap, padding: [1, 0, 1, depth * indent()] });
+    const rowStyle = /** @returns {Record<string, any>} */ () => ({ direction: 'row', align: 'center', gap: ui.theme().control.iconGap, padding: [1, 0] });
+    /** A row's first part: its level's indent (none at the root), the gap after it counted. */
+    const lead = () => (depth === 0 ? null : <Lead by={() => Math.max(0, depth * indent() - ui.theme().control.iconGap)} />);
     const name = path.length === 0 ? (read(props.title) ?? 'root') : path.join('.');
     if (type !== 'object' && type !== 'array') {
       return (
         <View role="treeitem" aria-level={depth + 1} aria-label={name} style={rowStyle}>
+          {lead()}
           <View style={() => ({ width: chevronSide(), shrink: 0 })} />
           {keyLabel(key)}
           <Action
@@ -143,10 +146,7 @@ export function JsonTree(props) {
     const open = () => isOpen(id, depth);
     const count = entries.length;
     const brackets = type === 'array' ? ['[', ']'] : ['{', '}'];
-    const chevron = () => {
-      const c = pageColors(ui.theme(), ui.scheme()).quiet;
-      return open() ? [{ kind: 'path', points: [2, 4, 6, 8, 10, 4], stroke: 1.5, color: c }] : [{ kind: 'path', points: [4, 2, 8, 6, 4, 10], stroke: 1.5, color: c }];
-    };
+    const chevron = () => [{ kind: 'path', points: open() ? [2, 4, 6, 8, 10, 4] : [4, 2, 8, 6, 4, 10], stroke: 1.5, color: pageColors(ui.theme(), ui.scheme()).quiet }];
     return (
       <View style={{ direction: 'column' }}>
         <Action
@@ -165,7 +165,8 @@ export function JsonTree(props) {
           }}
           style={/** @returns {Record<string, any>} */ () => ({ ...rowStyle(), background: 'transparent', border: 0, minHeight: 0, radius: 2, justify: 'start', ...pressLook(ui.theme()), color: pageColors(ui.theme(), ui.scheme()).text, hover: { background: pageColors(ui.theme(), ui.scheme()).hover } })}
         >
-          <Shape {...DECOR} shapes={chevron} style={() => ({ width: chevronSide(), height: chevronSide(), shrink: 0 })} />
+          {lead()}
+          <Onward size={chevronSide} shapes={chevron} />
           {key === null ? <Label {...DECOR} text={`${read(props.title) ?? 'root'}:`} style={() => ({ color: color('key') })} /> : keyLabel(key)}
           <Label {...DECOR} text={() => (open() ? brackets[0] : `${brackets[0]}…${brackets[1]}`)} />
           <Show when={() => !open() && read(props.counts) !== false}>
@@ -182,7 +183,10 @@ export function JsonTree(props) {
             </For>
           </View>
           {/* The closing bracket under the opening one: past the chevron and its gap. */}
-          <Label {...DECOR} text={brackets[1]} style={() => ({ padding: [1, 0, 1, depth * indent() + chevronSide() + ui.theme().control.iconGap] })} />
+          <View {...DECOR} style={{ direction: 'row', padding: [1, 0] }}>
+            <Lead by={() => depth * indent() + chevronSide() + ui.theme().control.iconGap} />
+            <Label text={brackets[1]} />
+          </View>
         </Show>
       </View>
     );

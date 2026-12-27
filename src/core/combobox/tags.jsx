@@ -11,6 +11,7 @@ import { Combobox, ComboboxTrigger, ComboboxPanel, ComboboxFilter, OptionsList, 
 import { Button } from '../buttons/button.jsx';
 import { FieldBox, Outer, Opener, Clear, editStyle, $focused, comboOf, showing, boxPress, editPress } from './field.jsx';
 import { marks, named } from '../../theme/meaning.js';
+import { Lead } from '../flow.jsx';
 import { parseData, shown, same, holds } from './data.js';
 import { firstIndex, comboboxOf, storeOf, titleOf, long } from './select.jsx';
 import { labelsIn } from '../../theme/labels.js';
@@ -18,6 +19,8 @@ import { $editMenu } from '../inputs/edit-menu.jsx';
 
 /** A tag's remove button: a circle 2 px inside the tag's height on every side. @param {number} h */
 const removeSide = h => h - 4;
+/** Between a tag's parts, px. */
+const GAP = 2;
 
 /**
  * A tag: its children as text, `size` ('xs'; its height and font size the
@@ -34,16 +37,22 @@ export function Tag(props) {
     const steps = /** @type {Record<string, readonly [number, number]>} */ (ui.theme().sizes.tag);
     return steps[read(props.size) ?? 'xs'] ?? steps.xs;
   };
+  const removable = () => Boolean(read(props.removable) && !read(props.disabled));
+  /** The text's inset from the tag's start, and its remove button's from the end. @returns {[number, number]} */
+  const sides = () => {
+    const [h, fz] = dims();
+    return [Math.round(fz * ui.theme().ratios.pad), (h - removeSide(h)) / 2];
+  };
   const style = styled(props, (theme, scheme) => {
     const [h, fz] = dims();
-    const side = Math.round(fz * theme.ratios.pad);
+    const [side, end] = sides();
     return {
       direction: 'row',
       align: 'center',
-      gap: 2,
+      gap: GAP,
       height: h,
       minHeight: h,
-      padding: [0, read(props.removable) && !read(props.disabled) ? (h - removeSide(h)) / 2 : side, 0, side],
+      padding: [0, removable() ? end : side],
       radius: radiusOf(theme, read(props.radius) ?? 'sm'),
       background: pageColors(theme, scheme).sunken,
       color: pageColors(theme, scheme).text,
@@ -71,10 +80,11 @@ export function Tag(props) {
   const ink = () => pageColors(ui.theme(), ui.scheme()).text;
   return (
     <View ref={props.ref} style={style}>
+      {() => (removable() ? <Lead by={() => Math.max(0, sides()[0] - sides()[1] - GAP)} /> : null)}
       <Label text={props.children} />
       {/* Followed: a tag locked later loses its button. */}
       {() =>
-        read(props.removable) && !read(props.disabled) ? (
+        removable() ? (
           <Action
             label={() => labelsIn().remove(String(read(props.children)))}
             onPointerDown={(/** @type {any} */ e) => e?.stopPropagation?.()}

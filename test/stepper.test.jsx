@@ -243,7 +243,8 @@ describe('Stepper', () => {
     assert.equal(chipOf(lg.skia, 'Book').getBoundingClientRect().width, T.sizes.step.lg);
     lg.dispose();
     const column = both(trip({ value: 1, orientation: 'vertical' }));
-    const [down] = tracks(column.skia);
+    // Down the column a track stands in a place as wide as a chip.
+    const down = items(column.skia, KIND.View).find((/** @type {any} */ v) => v.style.width === T.sizes.progress.md && v.style.minHeight === T.spacing.lg);
     const d = down.getBoundingClientRect();
     assert.equal(Math.round(d.width), T.sizes.progress.md);
     assert.ok(d.height >= T.spacing.lg);

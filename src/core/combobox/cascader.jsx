@@ -16,7 +16,7 @@ import { parseTree } from './tree.jsx';
 import { labelsIn } from '../../theme/labels.js';
 import { ScrollBox } from '../misc/misc.jsx';
 import { $editMenu } from '../inputs/edit-menu.jsx';
-import { alongRow } from '../flow.jsx';
+import { alongRow, Onward, turned } from '../flow.jsx';
 
 /** @typedef {import('./tree.jsx').TreeNode} TreeNode */
 
@@ -351,10 +351,12 @@ export function Cascader(props) {
     });
   /** The chevron at a parent row's end, pointing on to its column. */
   const onward = () => (
-    <Shape
-      {...DECOR}
-      shapes={() => chevronFigures(ui.theme().sizes.glyph.xs, pageColors(ui.theme(), ui.scheme()).quiet)}
-      style={() => ({ width: ui.theme().sizes.glyph.xs, height: ui.theme().sizes.glyph.xs, shrink: 0, rotate: -90 })}
+    <Onward
+      size={() => ui.theme().sizes.glyph.xs}
+      shapes={() => {
+        const s = ui.theme().sizes.glyph.xs;
+        return chevronFigures(1, pageColors(ui.theme(), ui.scheme()).quiet).map(f => ({ ...f, points: turned(f.points, s, -90), stroke: Math.max(1.5, s / 10) }));
+      }}
     />
   );
 

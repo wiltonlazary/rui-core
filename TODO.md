@@ -1,8 +1,8 @@
 # TODO
 
-- **Right to left, some looks do not mirror.** Under `dir="rtl"` a Tree's
-  and a JsonTree's levels are not indented (their indent is a left padding,
-  `src/core/navigation/tree.jsx` and `src/ext/more/json-tree.jsx`;
-  TreeSelect's, a spacer in the row, is), and the glyphs that point along a
-  row (Pagination's, a calendar's Back and Forward, a closed branch's
-  chevron) point the left-to-right way. Presses and keys are right.
+- **An open panel does not take the `dir` above its trigger.** A panel
+  (Popover, Select, Menu, Modal) is laid out in the root's overlay layer, so
+  `dir="rtl"` on a View inside the root reaches the trigger and not the
+  panel, which reads left to right; one given on the document reaches both on
+  the DOM. The panel should be given its trigger's direction
+  (`src/core/overlays/`).

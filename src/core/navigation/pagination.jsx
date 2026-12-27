@@ -7,7 +7,7 @@ import { styled, pressLook } from '../../theme/style.js';
 import { $ui } from '../../theme/theme.jsx';
 import { variantColors, radiusOf, pageColors, sized, spacing } from '../../theme/resolve.js';
 import { pass } from '../layout/layout.jsx';
-import { ChevronIcon, DotsIcon } from '../buttons/icons.jsx';
+import { RowChevron, DotsIcon } from '../buttons/icons.jsx';
 import { $navValue } from './state.js';
 import { pageItems } from '../../hooks/state.js';
 import { DECOR, flag } from '../../theme/meaning.js';
@@ -92,10 +92,10 @@ export function Pagination(props) {
   const style = styled(props, theme => ({ direction: 'row', wrap: true, align: 'center', gap: spacing(theme, read(props.gap) ?? theme.spacing.xs / 2) }));
   const ink = () => pageColors(ui.theme(), ui.scheme()).text;
   const icon = () => Math.round(side() / 2);
-  /** An arrow control. @param {() => string} label @param {number} rotate @param {boolean} edge @param {() => number} to @param {() => boolean} off */
+  /** An arrow control (`rotate` as in a row left to right). @param {() => string} label @param {number} rotate @param {boolean} edge @param {() => number} to @param {() => boolean} off */
   const arrow = (label, rotate, edge, to, off) => (
     <Action label={label} aria-disabled={flag(() => off() || disabled())} onPress={() => go(to())} style={/** @type {any} */ (control(() => false, off))}>
-      <ChevronIcon size={icon} rotate={rotate} edge={edge} color={ink} />
+      <RowChevron size={icon} rotate={rotate} edge={edge} color={ink} />
     </Action>
   );
   const first = () => current() <= 1;

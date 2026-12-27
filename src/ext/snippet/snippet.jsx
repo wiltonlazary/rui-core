@@ -19,6 +19,7 @@ import { $barRoom } from '../more/shared.js';
 import { tokenize, lines } from './tokenize.js';
 import { SYNTAX_LIGHT, SYNTAX_DARK, MONOSPACE, tokenColor } from './palette.js';
 import { DECOR, state } from '../../theme/meaning.js';
+import { Lead } from '../../core/flow.jsx';
 import { labelsIn } from '../../theme/labels.js';
 
 /** @typedef {import('./palette.js').SyntaxColors} SyntaxColors */
@@ -148,11 +149,11 @@ function block(props, code, language, lead = null) {
     direction: 'row',
     align: 'center',
     gap: theme.spacing.xs / 2,
-    padding: [0, lead === null ? theme.control.panelPad : 0, 0, 0],
+    padding: [0, lead === null ? theme.control.panelPad : 0],
     overflow: 'hidden',
     background: pageColors(theme, scheme()).hover,
   }));
-  const controls = styled({}, theme => ({ direction: 'row', align: 'center', gap: theme.spacing.xs / 2, shrink: 0, padding: [0, lead === null ? 0 : theme.control.panelPad, 0, 0] }));
+  const controls = styled({}, theme => ({ direction: 'row', align: 'center', gap: theme.spacing.xs / 2, shrink: 0 }));
   // The fade row: from the block's ground, clear at its top, to solid under the button; an `lg` step of fade over it.
   const fade = styled({}, theme => {
     const ground = read(props.background) ?? pageColors(theme, scheme()).sunken;
@@ -195,9 +196,11 @@ function block(props, code, language, lead = null) {
             </Show>
             {props.actions}
           </View>
+          {lead === null ? null : <Lead by={() => Math.max(0, ui.theme().control.panelPad - ui.theme().spacing.xs / 2)} />}
         </View>
       </Show>
-      <View style={body}>
+      {/* Code reads left to right in any page. */}
+      <View dir="ltr" style={body}>
         <Scroll axis="x" ref={bar.ref} onResize={bar.onResize} style={across}>
           <Lines rows={() => $read(rows)} scheme={scheme} numbers={() => read(props.numbered) === true} quiet={quiet} />
         </Scroll>

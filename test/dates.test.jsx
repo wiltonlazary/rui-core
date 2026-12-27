@@ -370,8 +370,8 @@ describe('Calendar parts of its own', () => {
     assert.ok(same(dom, skia).startsWith('Feb 2024 Wk Mon Tue'), 'the week numbers\' heading, then the abbreviated weekdays');
     // The arrows are drawn pointers (shaft, head, tail dot), not a turned chevron.
     const glyph = (/** @type {string} */ name) => [...domAction(dom, name).querySelector('[data-ren="Shape"]').children].map((/** @type {any} */ c) => c.tagName.toLowerCase()).join(',');
-    assert.equal(glyph('Previous month'), 'path,path,ellipse');
-    assert.equal(glyph('Next month'), 'path,path,ellipse');
+    assert.equal(glyph('Previous month'), 'path,path,ellipse,path,path,ellipse', 'the pointer and its mirror image');
+    assert.equal(glyph('Next month'), 'path,path,ellipse,path,path,ellipse');
     pressBoth(dom, skia, 'Feb 2024');
     // A month control: two days (36, md) and an xs step wide, a step taller than a day.
     const s = BASE_THEME.sizes.day.md;

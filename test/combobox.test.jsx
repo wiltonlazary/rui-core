@@ -1233,7 +1233,9 @@ describe('MultiSelect, TagInput, Autocomplete, Tag', () => {
     const tag = (/** @type {string} */ text) => [...t.dom.document.querySelectorAll('*')].find(n => n.textContent === text && n.style.height === '16px');
     // xs: 16 high, 10 px text: 8 px sides; the remove circle 12, 2 px from the end as from the top.
     assert.deepEqual([tag('Plain').style.paddingLeft, tag('Plain').style.paddingRight], ['8px', '8px']);
-    assert.deepEqual([tag('Closable').style.paddingLeft, tag('Closable').style.paddingRight], ['8px', '2px']);
+    const closable = tag('Closable');
+    assert.deepEqual([closable.style.paddingLeft, closable.style.paddingRight], ['2px', '2px']);
+    assert.equal(2 + parseFloat(closable.firstElementChild.style.width) + parseFloat(closable.style.columnGap || closable.style.gap), 8, 'the room before the text makes up its 8 px');
     assert.equal(tag('Locked').style.paddingRight, '8px', 'disabled: no button, the plain end');
     t.dispose();
   });
@@ -1298,14 +1300,20 @@ describe('TreeSelect, Picker', () => {
     assert.ok([...t.dom.document.querySelectorAll('[data-ren="Scroll"]')].some(n => /max-height: 280px/.test(n.getAttribute('style'))), 'the list scrolls past 280 by default, as Select\'s');
     // The chevrons are drawn Views, named for the tests only (aria-label, decoration).
     const chevron = (/** @type {string} */ label) => t.s.items().find(i => i.other?.get?.('aria-label') === label);
-    const turn = (/** @type {string} */ label) => chevron(label).first.style.rotate;
-    assert.ok(Number.isNaN(turn('Expand Dairy')), 'collapsed: one drawing, pointing to the row\'s end, not turned');
+    /** Where its tip points, from the middle of its square. @param {string} label */
+    const tip = label => {
+      const glyph = chevron(label).first;
+      const half = glyph.style.width / 2;
+      const [, , x, y] = glyph.first.shapes[0].points;
+      return [Math.sign(Math.round(x - half)), Math.sign(Math.round(y - half))];
+    };
+    assert.deepEqual(tip('Expand Dairy'), [1, 0], 'collapsed: it points to the row\'s end');
     t.d.tap(t.dom.document.querySelector('[aria-label="Expand Dairy"]'));
     const x = chevron('Expand Dairy');
     t.s.at(t.s.box(x).x + 3, t.s.box(x).y + 3);
     t.settle();
     assert.equal(t.text(), 'Node Produce Dairy Cheese');
-    assert.equal(turn('Collapse Dairy'), 90, 'open: turned +90 degrees to point down');
+    assert.deepEqual(tip('Collapse Dairy'), [0, 1], 'open: turned +90 degrees to point down');
     t.press('Cheese');
     assert.deepEqual(t.values(), ['cheese', 'cheese']);
     assert.equal(t.text(), 'Cheese');

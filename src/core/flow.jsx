@@ -3,10 +3,12 @@
 // works out in px or by an arrow key (a drag, a strip's inset, the neighbor
 // asked for) mirrors with them. The way is read from the layout, the same on
 // every renderer: the items of a row, in their order, lie to the left or to
-// the right of each other. Prefer a row that mirrors by itself (a spacer
-// before a part, not a `left`) where one can say it. Internal, not an entry.
+// the right of each other. Prefer a row that mirrors by itself where one can
+// say it: a Lead before a part (not a padding on one side), an Edge (not a
+// `left` or a side's border), an Onward glyph (not a turned one). Internal,
+// not an entry.
 
-import { View, $active, $signal, $read, $write, $untrack } from 'ren-core';
+import { View, Shape, $active, $signal, $read, $write, $untrack, $watch, $moves } from 'ren-core';
 import { DECOR } from '../theme/meaning.js';
 import { boxOf } from './misc/tween.js';
 import { kidsOf } from './shown.js';
@@ -56,26 +58,117 @@ export const mirrored = from => wayOf(from) < 0;
  */
 export const alongRow = (key, from) => (key !== 'ArrowLeft' && key !== 'ArrowRight') || !mirrored(from()) ? key : key === 'ArrowLeft' ? 'ArrowRight' : 'ArrowLeft';
 
+/** Room of `by()` px along a row, before a part or after it. @param {{ by: () => any }} props */
+export function Lead(props) {
+  return <View {...DECOR} style={() => ({ width: props.by(), shrink: 0 })} />;
+}
+
+/** Its children in a column, `by()` px in from the start of the row. @param {{ by: () => any, children?: any }} props */
+export function Indent(props) {
+  return (
+    <View style={{ direction: 'row', align: 'stretch' }}>
+      <Lead by={props.by} />
+      <View style={{ direction: 'column', align: 'stretch', grow: 1, minWidth: 0 }}>{props.children}</View>
+    </View>
+  );
+}
+
+/**
+ * A strip along the start or the end edge (`at()`) of the box it is in, over
+ * its full height: `look()` gives its width and color, and `top` and
+ * `bottom` where it stops short.
+ * @param {{ at: () => 'start' | 'end', look: () => Record<string, any> }} props
+ */
+export function Edge(props) {
+  const place = () => {
+    const { top = 0, bottom = 0 } = props.look();
+    return { position: 'absolute', top, bottom, left: 0, right: 0, direction: 'row', align: 'stretch', justify: props.at(), pointerEvents: 'none' };
+  };
+  const strip = () => {
+    const { top: _, bottom: __, ...look } = props.look();
+    return { shrink: 0, ...look };
+  };
+  return (
+    <View {...DECOR} style={/** @type {any} */ (place)}>
+      <View style={strip} />
+    </View>
+  );
+}
+
+/**
+ * Points (x, y pairs, 0 to 1 of the box) turned `degrees` clockwise about
+ * the center and scaled to `size`.
+ * @param {readonly number[]} unit @param {number} size @param {number} degrees
+ */
+export function turned(unit, size, degrees) {
+  const a = (degrees * Math.PI) / 180;
+  const cos = Math.cos(a);
+  const sin = Math.sin(a);
+  const out = new Array(unit.length);
+  for (let i = 0; i < unit.length; i += 2) {
+    const x = unit[i] - 0.5;
+    const y = unit[i + 1] - 0.5;
+    out[i] = (x * cos - y * sin + 0.5) * size;
+    out[i + 1] = (x * sin + y * cos + 0.5) * size;
+  }
+  return out;
+}
+
+/** A figure drawn as seen in a mirror standing at `x`. @param {Record<string, any>} f @param {number} x */
+const reflected = (f, x) =>
+  f.points !== undefined
+    ? { ...f, points: f.points.map((/** @type {number} */ v, /** @type {number} */ i) => (i % 2 === 0 ? 2 * x - v : v)) }
+    : f.kind === 'line'
+      ? { ...f, x: 2 * x - f.x, right: 2 * x - f.right }
+      : { ...f, x: 2 * x - f.right, right: 2 * x - f.x };
+
+/**
+ * A glyph that points along its row, in a `size()` square: `shapes()` draws
+ * it for a row that runs left to right. The drawing is twice as wide as the
+ * square that shows it, its mirror image in the second half, and lies in it
+ * as a row's part does: from the left it shows the first half, from the
+ * right the second.
+ * @param {{ size: () => number, shapes: () => Record<string, any>[], style?: () => Record<string, any> }} props
+ */
+export function Onward(props) {
+  const shapes = () => {
+    const own = props.shapes();
+    const s = props.size();
+    return [...own, ...own.map(f => reflected(f, s))];
+  };
+  return (
+    <View {...DECOR} style={() => ({ width: props.size(), height: props.size(), shrink: 0, ...props.style?.(), direction: 'row', align: 'start', justify: 'start', overflow: 'hidden' })}>
+      <Shape shapes={/** @type {any} */ (shapes)} style={() => ({ width: 2 * props.size(), height: props.size(), shrink: 0 })} />
+    </View>
+  );
+}
+
+/** A probe's point, px: a box a host can watch move (one of no size it cannot). */
+const POINT = 2; // count: whole pixels, so the move shows at any device scale
+
 /**
  * The way of a component's rows as a signal, for what its style needs:
  * `rtl()` (tracked), read from two unseen points in a row of their own,
  * the `probe` (rendered once in a positioned box of the component), when it
- * is laid out and at each `measure()`.
+ * is laid out, at each `measure()`, and when the first point moves: a `dir`
+ * changed above it makes the two change places.
  */
 export function $flow() {
   const R = $active();
   const on = $signal(R, false);
   /** @type {any} */
   let node = null;
+  const first = $signal(R, /** @type {any} */ (null));
   const rtl = () => /** @type {boolean} */ ($read(on));
   const measure = () => {
     const way = wayOf(node);
     if (way !== 0 && way < 0 !== $untrack(R, rtl)) $write(on, way < 0);
   };
+  $watch(R, () => $read(first), n => (n === null ? undefined : $moves(n, measure)));
   const probe = () => (
-    <View {...DECOR} ref={(/** @type {any} */ n) => (node = n)} onResize={measure} style={{ position: 'absolute', top: 0, width: 2, height: 0, direction: 'row', pointerEvents: 'none' }}>
-      <View style={{ width: 1, shrink: 0 }} />
-      <View style={{ width: 1, shrink: 0 }} />
+    <View {...DECOR} ref={(/** @type {any} */ n) => (node = n)} onResize={measure} style={{ position: 'absolute', top: 0, width: 2 * POINT, height: POINT, direction: 'row', pointerEvents: 'none' }}>
+      <View ref={(/** @type {any} */ n) => $write(first, n)} style={{ width: POINT, height: POINT, shrink: 0 }} />
+      <View style={{ width: POINT, height: POINT, shrink: 0 }} />
     </View>
   );
   return { rtl, measure, probe };

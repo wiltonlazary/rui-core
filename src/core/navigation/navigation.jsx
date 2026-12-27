@@ -11,11 +11,12 @@ import { variantColors, colorOf, radiusOf, pageColors, sized, spacing, fontBelow
 import { alpha } from '../../theme/colors.js';
 import { pass } from '../layout/layout.jsx';
 import { pressOf } from '../buttons/button.jsx';
-import { ChevronIcon, inkOf } from '../buttons/icons.jsx';
+import { RowChevron, inkOf } from '../buttons/icons.jsx';
 import { $follow } from '../misc/tween.js';
 import { textual } from '../feedback/feedback.jsx';
 import { $navValue } from './state.js';
 import { DECOR, state } from '../../theme/meaning.js';
+import { Edge, Indent, Lead } from '../flow.jsx';
 import { safeHref, safeOrNone } from '../../href.js';
 import { labelsIn } from '../../theme/labels.js';
 
@@ -248,8 +249,6 @@ export function NavItem(props) {
       width: '100%',
       padding: theme.control.optionPad,
       border: 0,
-      borderLeft: theme.sizes.divider.md,
-      borderLeftColor: on ? colorOf(theme, scheme, read(props.color)) : 'transparent',
       radius: 0,
       textAlign: 'start',
       fontSize: theme.fontSizes.md,
@@ -270,8 +269,8 @@ export function NavItem(props) {
     return { fontSize: fontBelow(theme, theme.fontSizes.md), color: active() && variant() === 'solid' ? alpha(colors().color, theme.opacity.muted) : pageColors(theme, ui.scheme()).quiet };
   };
   const label = () => ({ wrap: read(props.wrap) !== false });
-  /** @type {() => Record<string, any>} */
-  const offset = () => ({ padding: [0, 0, 0, spacing(ui.theme(), read(props.indent), 'md')] });
+  /** The start edge: the tone's line while active, its room always. */
+  const edge = () => ({ width: ui.theme().sizes.divider.md, background: active() ? colorOf(ui.theme(), ui.scheme(), read(props.color)) : 'transparent' });
   return (
     <View style={styled({}, () => ({ direction: 'column', align: 'stretch' }))}>
       <Action
@@ -285,7 +284,10 @@ export function NavItem(props) {
         onPress={onPress}
         style={style}
       >
-        <View style={styled({}, theme => ({ direction: 'row', align: 'center', gap: theme.control.iconGap }))}>
+        <Edge at={() => 'start'} look={edge} />
+        <View style={{ direction: 'row' }}>
+        <Lead by={() => ui.theme().sizes.divider.md} />
+        <View style={styled({}, theme => ({ direction: 'row', align: 'center', grow: 1, minWidth: 0, gap: theme.control.iconGap }))}>
           {props.start === undefined ? null : <View style={{ direction: 'row', align: 'center', shrink: 0 }}>{props.start}</View>}
           <View style={{ direction: 'column', grow: 1, shrink: 1, minWidth: 0 }}>
             {textual(props.label) ? <Label text={props.label} style={label} /> : props.label}
@@ -294,13 +296,14 @@ export function NavItem(props) {
           {props.end !== undefined ? (
             <View style={{ direction: 'row', align: 'center', shrink: 0 }}>{props.end}</View>
           ) : nested ? (
-            <ChevronIcon size={() => ui.theme().sizes.glyph.sm} rotate={turn} color={ink} />
+            <RowChevron size={() => ui.theme().sizes.glyph.sm} rotate={turn} color={ink} />
           ) : null}
+        </View>
         </View>
       </Action>
       {nested ? (
         <Show when={expanded.get}>
-          <View style={offset}>{props.children}</View>
+          <Indent by={() => spacing(ui.theme(), read(props.indent), 'md')}>{props.children}</Indent>
         </Show>
       ) : null}
     </View>
@@ -333,16 +336,18 @@ export function Outline(props) {
     <View role="navigation" aria-label={() => labelsIn().tableOfContents} {...pass(props)} style={style}>
       {() =>
         data().map((heading, index) => {
+          const steps = Math.max(0, (heading.level ?? 1) - Number(read(props.indentFrom) ?? 2) + 1);
+          const text = String(heading.label);
+          const lead = () => steps * spacing(ui.theme(), read(props.indent), 'md');
           const itemStyle = () => {
             const theme = ui.theme();
             const scheme = ui.scheme();
             const variant = read(props.variant) ?? 'solid';
             const on = active.get() === index;
             const c = variantColors(theme, scheme, variant, read(props.color));
-            const steps = Math.max(0, (heading.level ?? 1) - Number(read(props.indentFrom) ?? 2) + 1);
             const page = pageColors(theme, scheme);
             return {
-              padding: [theme.spacing.xs / 2, theme.spacing.sm, theme.spacing.xs / 2, theme.spacing.sm + steps * spacing(theme, read(props.indent), 'md')],
+              padding: [theme.spacing.xs / 2, theme.spacing.sm],
               border: 0,
               textAlign: 'start',
               radius: radiusOf(theme, read(props.radius)),
@@ -359,7 +364,16 @@ export function Outline(props) {
             if (followed) props.onChange?.(index);
             else spy?.scrollTo(index);
           };
-          return <Action role="link" href={heading.id == null ? undefined : `#${heading.id}`} text={String(heading.label)} aria-current={() => (active.get() === index ? 'location' : undefined)} selected={() => active.get() === index} onPress={press} style={/** @type {any} */ (itemStyle)} />;
+          return (
+            <Action role="link" href={heading.id == null ? undefined : `#${heading.id}`} text={steps === 0 ? text : undefined} aria-current={() => (active.get() === index ? 'location' : undefined)} selected={() => active.get() === index} onPress={press} style={/** @type {any} */ (itemStyle)}>
+              {steps === 0 ? null : (
+                <View style={{ direction: 'row' }}>
+                  <Lead by={lead} />
+                  <Label text={text} style={{ grow: 1, minWidth: 0 }} />
+                </View>
+              )}
+            </Action>
+          );
         })
       }
     </View>

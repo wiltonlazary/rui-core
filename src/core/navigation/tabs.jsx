@@ -15,7 +15,7 @@ import { DECOR, flag, state as aria, $uid } from '../../theme/meaning.js';
 import { inShownOrder } from '../shown.js';
 import { handOn } from '../ref.js';
 import { activeOf } from '../overlays/shared.jsx';
-import { alongRow } from '../flow.jsx';
+import { alongRow, $flow } from '../flow.jsx';
 
 /**
  * @typedef {object} TabEntry
@@ -32,12 +32,15 @@ import { alongRow } from '../flow.jsx';
  * @property {string} id the base of its tabs' element ids (a panel names itself by its tab)
  * @property {import('ren-core').Writable<number>} made counts the tabs made and gone, so the Tab stop follows them
  * @property {import('ren-core').Writable<any>} roving the value of the tab the arrows moved the focus to without choosing it (`followFocus` false; null: none)
+ * @property {ReturnType<typeof $flow>} flow the way the list and its panels run, read where the list is vertical
  */
 
 const TabsContext = $context(/** @type {TabsState | null} */ (null));
 
 /** Whether the list sits at the end of the panels (vertical Tabs with `listAt="end"`). @param {TabsState} tabs */
 const atEnd = tabs => read(tabs.props.orientation) === 'vertical' && read(tabs.props.listAt) === 'end';
+/** Whether a vertical list lies to the right of its panels: at the row's end, or at its start in a row that runs right to left. @param {TabsState} tabs */
+const onRight = tabs => atEnd(tabs) !== tabs.flow.rtl();
 
 /** The Tabs around a part. @returns {TabsState} */
 function tabsOf() {
@@ -77,7 +80,7 @@ function tabsOf() {
 export function Tabs(props) {
   const R = $active();
   /** @type {TabsState} */
-  const state = { value: $navValue(props, null), props, tabs: [], id: $uid('tabs'), made: $signal(R, 0), roving: $signal(R, null) };
+  const state = { value: $navValue(props, null), props, tabs: [], id: $uid('tabs'), made: $signal(R, 0), roving: $signal(R, null), flow: $flow() };
   // A tab chosen (by a press, the arrows or the value from outside) is the Tab stop again.
   $watch(R, () => state.value.get(), () => $write(state.roving, null));
   const vertical = () => read(props.orientation) === 'vertical';
@@ -121,12 +124,13 @@ export function TabsList(props) {
     const color = variant() === 'outline' ? pageColors(theme, ui.scheme()).border : pageColors(theme, ui.scheme()).rule;
     if (variant() === 'pill') return { position: 'absolute', width: 0, height: 0 };
     return vertical()
-      ? { position: 'absolute', top: 0, bottom: 0, [atEnd(tabs) ? 'left' : 'right']: 0, width, background: color }
+      ? { position: 'absolute', top: 0, bottom: 0, [onRight(tabs) ? 'left' : 'right']: 0, width, background: color }
       : { position: 'absolute', left: 0, right: 0, bottom: 0, height: width, background: color };
   };
   return (
     <View role="tablist" aria-orientation={() => (vertical() ? 'vertical' : 'horizontal')} {...pass(props)} style={style}>
       <View {...DECOR} style={/** @type {any} */ (line)} />
+      {() => (vertical() ? tabs.flow.probe() : null)}
       {read(props.fill) ? <FillTabs>{props.children}</FillTabs> : props.children}
     </View>
   );
@@ -187,7 +191,7 @@ export function TabsTab(props) {
     const hover = pageColors(theme, scheme).hover;
     const r = radiusOf(theme, read(tabs.props.radius));
     // Rounded away from the list's line (pill: all four).
-    const radius = v === 'pill' ? r : vertical() ? (atEnd(tabs) ? [0, r, r, 0] : [r, 0, 0, r]) : [r, r, 0, 0];
+    const radius = v === 'pill' ? r : vertical() ? (onRight(tabs) ? [0, r, r, 0] : [r, 0, 0, r]) : [r, r, 0, 0];
     const base = {
       padding: [theme.control.optionPad[0], theme.control.pad.sm],
       fontSize: theme.fontSizes.md,
@@ -206,7 +210,7 @@ export function TabsTab(props) {
       // The active tab is raised (the raised ground, shadow xs) with a tone
       // edge on the side away from the list (a Divider's md thickness); no
       // side borders.
-      const outer = vertical() ? (atEnd(tabs) ? 'borderRight' : 'borderLeft') : 'borderTop';
+      const outer = vertical() ? (onRight(tabs) ? 'borderRight' : 'borderLeft') : 'borderTop';
       return {
         ...base,
         border: 0,
@@ -225,7 +229,7 @@ export function TabsTab(props) {
     const shared = { position: 'absolute', background: color(), radius: theme.radius.round };
     const inset = theme.control.pad.sm;
     return vertical()
-      ? { ...shared, top: theme.control.optionPad[0], bottom: theme.control.optionPad[0], [atEnd(tabs) ? 'left' : 'right']: 0, width: theme.sizes.divider.lg }
+      ? { ...shared, top: theme.control.optionPad[0], bottom: theme.control.optionPad[0], [onRight(tabs) ? 'left' : 'right']: 0, width: theme.sizes.divider.lg }
       : { ...shared, left: inset, right: inset, bottom: 0, height: theme.sizes.divider.lg };
   };
   const press = pressOf(props);
