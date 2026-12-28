@@ -7,8 +7,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { Window } from 'happy-dom';
-import { $flush, $root, $dispose } from 'rrx-core';
-import { View } from 'ren-core';
+import { $flush, $root, $dispose, $signal, $read, $write } from 'rrx-core';
+import { View, $active } from 'ren-core';
 import { serve } from 'ren-core/worker';
 import { connect } from 'ren-core/remote';
 import { $dom } from 'ren-dom';
@@ -500,6 +500,113 @@ for (const dir of DIRS)
       assert.notEqual(named('Scroll back'), undefined);
       ui.drag(box.x + 150, box.y + 10, toEnd(-50))();
       assert.equal(Math.round(scroll.scrollLeft), toEnd(150), 'the content follows the pointer');
+      ui.dispose();
+    });
+
+    /** A strip 300 px wide of ten boxes of 90 px, `chosen` kept in sight; its controls 28 px (`sizes.icon.md`). */
+    const kept = () => {
+      /** @type {any[]} */
+      const nodes = [];
+      /** @type {any} */
+      let chosen;
+      /** @type {any} */
+      let first;
+      const ui = open(dir, () => {
+        chosen = $signal($active(), 7);
+        first = $signal($active(), 90);
+        return (
+          <ScrollRow w={300} step={100} draggable inView={() => nodes[$read(chosen)]}>
+            <View style={{ direction: 'row' }}>
+              {Array.from({ length: 10 }, (_, i) => (
+                <View ref={(/** @type {any} */ n) => (nodes[i] = n)} style={() => ({ width: i === 0 ? $read(first) : 90, height: 40, shrink: 0 })} />
+              ))}
+            </View>
+          </ScrollRow>
+        );
+      });
+      ui.flush();
+      const scroll = ui.all().find(i => typeof i.scrollWidth === 'number' && i.scrollWidth > 800);
+      /** How far the box `i` stands from the strip's start and end, along the row. @param {number} i */
+      const room = i => {
+        const [s, b] = [scroll.getBoundingClientRect(), nodes[i].getBoundingClientRect()];
+        const sides = [b.x - s.x, s.x + s.width - b.x - b.width].map(Math.round);
+        return rtl ? sides.reverse() : sides;
+      };
+      const write = (/** @type {any} */ node, /** @type {any} */ to) => {
+        $write(node, to);
+        ui.flush();
+      };
+      return { ui, scroll, room, at: () => Math.round(scroll.scrollLeft), choose: (/** @type {any} */ i) => write(chosen, i), widen: (/** @type {number} */ w) => write(first, w) };
+    };
+
+    it('ScrollRow: inView opens it at a child past its end, and brings another by the least that shows it clear of the controls', () => {
+      const { ui, room, at, choose } = kept();
+      assert.deepEqual(room(7), [182, 28], 'there as it opens, clear of the control at its end');
+      const opened = at();
+      choose(6);
+      ui.wait(300);
+      assert.equal(at(), opened, 'one in sight moves nothing');
+      choose(3);
+      ui.wait(80);
+      assert.ok(Math.abs(at()) < Math.abs(opened) && room(3)[0] < 28, 'on its way');
+      ui.wait(300);
+      assert.deepEqual(room(3), [28, 182], 'clear of the control at its start');
+      choose(9);
+      ui.wait(300);
+      assert.equal(at(), toEnd(600), 'the last: at its end, where no control is');
+      choose(0);
+      ui.wait(300);
+      assert.equal(at(), 0, 'the first: at its start');
+      choose(-1);
+      ui.wait(300);
+      assert.equal(at(), 0, 'none given: it stays');
+      ui.dispose();
+    });
+
+    it('ScrollRow: dragged or wheeled while it moves, it stays where that took it', () => {
+      const { ui, scroll, at, choose } = kept();
+      const box = scroll.getBoundingClientRect();
+      choose(2);
+      ui.wait(80);
+      let from = at();
+      ui.drag(box.x + 150, box.y + 10, toEnd(-40))();
+      assert.equal(at(), from + toEnd(40), 'dragged');
+      choose(9);
+      ui.wait(80);
+      from = at();
+      ui.skia.wheel(box.x + 150, box.y + 10, -30);
+      ui.wait(1000);
+      assert.equal(at(), from - toEnd(30), 'wheeled');
+      ui.dispose();
+    });
+
+    it('ScrollRow: resized, it keeps inView in sight, unless the user scrolled it elsewhere', () => {
+      const { ui, scroll, room, at, choose, widen } = kept();
+      widen(190);
+      assert.deepEqual(room(7), [182, 28], 'its content wider before the child: it follows at once');
+      choose(2);
+      ui.wait(80);
+      widen(90);
+      assert.ok(room(2)[0] < 28, 'no jump');
+      ui.wait(300);
+      assert.deepEqual(room(2), [28, 182], 'resized on its way: it goes on to where the child is now');
+      const box = scroll.getBoundingClientRect();
+      ui.drag(box.x + 150, box.y + 10, toEnd(-200))();
+      const dragged = at();
+      widen(140);
+      assert.equal(at(), dragged, 'dragged away, it stays');
+      choose(3);
+      ui.wait(300);
+      const more = ui.all().find(i => String((typeof i.label === 'function' ? i.label() : i.label) ?? '') === 'Scroll forward');
+      const before = at();
+      ui.skia.press(...middle(more));
+      ui.skia.release(...middle(more));
+      ui.wait(80);
+      widen(90);
+      ui.wait(300);
+      assert.equal(at(), before + toEnd(100), 'a control goes on, resized on its way');
+      widen(140);
+      assert.equal(at(), before + toEnd(100), 'and taken away by it, it stays');
       ui.dispose();
     });
 

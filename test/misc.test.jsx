@@ -652,6 +652,66 @@ describe('rui-core misc on the DOM and on Skia', () => {
     dispose();
   });
 
+  it('ScrollRow: inView is brought into sight on the DOM by the strip\'s own scroll, drawn to scale too', () => {
+    for (const scale of [1, 0.5]) {
+      const clock = manualClock();
+      /** @type {any[]} */
+      const tabs = [];
+      /** @type {any} */
+      let chosen;
+      const dom = onDom(() => {
+        chosen = $signal($active(), 7);
+        return (
+          <Clock value={clock}>
+            <Rui>
+              <ScrollRow w={300} inView={() => tabs[$read(chosen)]}>
+                <Row wrap={false}>
+                  {Array.from({ length: 10 }, (_, i) => (
+                    <Button ref={(/** @type {any} */ n) => (tabs[i] = n)}>{`tab ${i}`}</Button>
+                  ))}
+                </Row>
+              </ScrollRow>
+            </Rui>
+          </Clock>
+        );
+      });
+      // happy-dom lays nothing out: a strip of 300 px, 40 px in from the page's side, of ten tabs of 90 px, all drawn to `scale`.
+      const proto = dom.window.HTMLElement.prototype;
+      const strip = dom.nodes('Scroll')[0];
+      Object.defineProperty(strip, 'scrollWidth', { value: 900 });
+      Object.defineProperty(strip, 'clientWidth', { value: 300 });
+      /** What asked the browser to scroll more than the strip. @type {string[]} */
+      const asked = [];
+      /** @type {any} */ (proto).scrollIntoView = () => asked.push('scrollIntoView');
+      proto.getBoundingClientRect = /** @type {any} */ (function (/** @type {any} */ self = this) {
+        const i = tabs.indexOf(self);
+        const [from, width] = i < 0 ? [0, self === strip ? 300 : self.contains(strip) ? 300 : 900] : [i * 90 - strip.scrollLeft, 90];
+        const x = 40 + from * scale;
+        return { x, y: 0, left: x, top: 0, width: width * scale, height: 20 * scale, right: x + width * scale, bottom: 20 * scale };
+      });
+      dom.report();
+      assert.equal(strip.scrollLeft, 8 * 90 + 28 - 300, `at ${scale}: opened with the tab clear of the control at the end`);
+      $write(chosen, 2);
+      $flush(dom.root);
+      clock.advance(300);
+      $flush(dom.root);
+      assert.equal(strip.scrollLeft, 2 * 90 - 28, 'and of the one at the start');
+      // scrolled by touch or its bar, then its content laid out anew
+      strip.scrollLeft = 500;
+      strip.dispatchEvent(new dom.window.Event('scroll'));
+      $flush(dom.root);
+      const rect = proto.getBoundingClientRect;
+      proto.getBoundingClientRect = /** @type {any} */ (function () {
+        const r = /** @type {any} */ (rect).call(null, this);
+        return this === strip.firstElementChild ? { ...r, height: 30 * scale } : r;
+      });
+      dom.report();
+      assert.equal(strip.scrollLeft, 500, 'where the user took it, it stays');
+      assert.deepEqual(asked, []);
+      dom.dispose();
+    }
+  });
+
   it('ScrollRow: a Scroll along x; controls while there is more, a press scrolls by step (by default the visible width times ratios.pad)', () => {
     for (const [step, by] of /** @type {[number | undefined, number][]} */ ([[100, 100], [undefined, 300 * BASE_THEME.ratios.pad]])) {
       const clock = manualClock();

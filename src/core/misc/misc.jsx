@@ -239,7 +239,13 @@ function Arrow(props) {
  * dragging with `draggable`. `previousIcon` and `nextIcon`
  * replace the chevrons. `bars` is ScrollBox's: the renderer's bar by default,
  * false for none (the chevrons, wheel, touch and drag still scroll it), or its
- * options. The controls follow the scroll position and
+ * options. `inView` is a node of its content (as its ref gives it; an
+ * accessor or a signal of one, such as the chosen tab's) that the strip keeps
+ * in sight, clear of the controls: the strip moves as little as shows it, over
+ * `MOTION.base` as another is given, and at once as the strip or its content is
+ * laid out or resized, unless the user has scrolled it elsewhere since. The
+ * strip alone moves, never the page around it. The controls follow the scroll
+ * position and
  * the strip's and its content's sizes (their `onResize`: once laid out
  * and on each resize). The strip is as high as its row and its bar's room
  * (a Scroll is otherwise the theme's region high), once the row is laid
@@ -261,6 +267,8 @@ export function ScrollRow(props) {
   const row = $signal(R, /** @type {number | null} */ (null));
   /** True while a control's press animates the position. */
   let driving = false;
+  /** Where `inView` last took it (its start, before); -1 once a control took it elsewhere. */
+  let rest = 0;
   const sync = () => {
     if (viewport == null) return;
     flow.measure();
@@ -283,13 +291,46 @@ export function ScrollRow(props) {
     offset.to(from, 0);
     driving = true;
     offset.to(goal, duration, () => {
+      if (!driving) return; // a drag or the wheel took it over on the way
       driving = false;
       place(goal);
     });
   };
+  /** Moves to where `inView` shows between the controls (its start first, where there is no room for all of it), over `duration` ms. */
+  const bring = (/** @type {number} */ duration) => {
+    const node = $untrack(R, () => read(props.inView));
+    if (node == null || viewport == null) return;
+    const strip = boxOf(viewport);
+    const box = boxOf(node);
+    // Not laid out (or not measured: a worker), or a node gone.
+    if (!(strip.width > 0 && box.width > 0)) return;
+    sync();
+    // Drawn scaled (a Modal growing in), the boxes are too; the scroll is not. A box's fraction of a px is no scale.
+    const drawn = strip.width / viewport.clientWidth;
+    const px = Math.abs(strip.width - viewport.clientWidth) < 1 ? 1 : drawn;
+    const now = $untrack(R, () => $read(at));
+    const past = $untrack(R, flow.rtl) ? strip.x + strip.width - box.x - box.width : box.x - strip.x;
+    const start = now + past / px;
+    const room = $untrack(R, size);
+    const most = start - room;
+    const least = start + box.width / px + room - strip.width / px;
+    const goal = Math.max(0, Math.min($untrack(R, () => $read(max)), most, Math.max(least, now)));
+    rest = goal;
+    if (driving || Math.abs(goal - now) >= 0.5) go(goal, duration);
+  };
+  $watch(R, () => read(props.inView), () => bring(MOTION.base));
+  const laid = () => {
+    // Resized on its way there (the chosen tab wider), it goes on to where that is now. Moved since by the user, it stays.
+    const kept = driving ? rest >= 0 : Math.abs($untrack(R, () => $read(at)) - rest) < 1;
+    sync();
+    if (kept) bring(driving ? MOTION.base : 0);
+  };
   /** A press's distance: `step`, else the visible width times `ratios.pad`. */
   const stride = () => read(props.step) ?? (viewport?.clientWidth ?? 0) * ui.theme().ratios.pad;
-  const step = (/** @type {number} */ side) => go($untrack(R, () => $read(at)) + side * $untrack(R, stride), MOTION.base);
+  const step = (/** @type {number} */ side) => {
+    rest = -1;
+    go($untrack(R, () => $read(at)) + side * $untrack(R, stride), MOTION.base);
+  };
   const size = () => {
     const s = read(props.buttonSize);
     return sized(ui.theme().sizes.icon, s, 'md');
@@ -362,7 +403,7 @@ export function ScrollRow(props) {
         onScroll={sync}
         onResize={(/** @type {{ height: number }} */ box) => {
           bar.onResize(box);
-          sync();
+          laid();
         }}
         style={styled({}, (theme, scheme) => {
           const high = $read(row);
@@ -374,7 +415,7 @@ export function ScrollRow(props) {
         <View
           onResize={(/** @type {{ height: number }} */ box) => {
             if (box.height !== $untrack(R, () => $read(row))) $write(row, box.height);
-            sync();
+            laid();
           }}
           style={{ direction: 'row', self: 'start', shrink: 0, minWidth: '100%' }}
         >
