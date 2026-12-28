@@ -12,7 +12,7 @@
 // watches the document's drags: on the DOM and on a canvas in
 // the page.
 
-import { View, Show, Portal, $context, $lookup, $active, $signal, $read, $write, $untrack, $owner, $cleanup, read } from 'ren-core';
+import { View, Show, $context, $lookup, $active, $signal, $read, $write, $untrack, $owner, $cleanup, read } from 'ren-core';
 import { styled, pressLook } from '../../theme/style.js';
 import { pageColors, radiusOf, variantColors } from '../../theme/resolve.js';
 import { pass } from '../../core/layout/layout.jsx';
@@ -22,6 +22,7 @@ import { alpha } from '../../theme/colors.js';
 import { acceptList, accepts, sortFiles, pickFiles } from './files.js';
 import { flag } from '../../theme/meaning.js';
 import { handOn } from '../../core/ref.js';
+import { $flow, Over } from '../../core/flow.jsx';
 
 /** @typedef {import('./files.js').Accept} Accept */
 /** @typedef {import('./files.js').RejectedFile} RejectedFile */
@@ -272,9 +273,10 @@ export function DropzoneScreen(props) {
     direction: 'column',
     padding: theme.spacing.md,
   }));
+  const flow = read(props.portal) === false ? null : $flow();
   const body = (
     <Show when={() => $read(shown)}>
-      <View style={cover}>
+      <View dir={flow?.dir} style={cover}>
         <Dropzone
           {...props}
           style={{ grow: 1, ...(read(props.style) ?? {}) }}
@@ -294,7 +296,7 @@ export function DropzoneScreen(props) {
     <>
       {/* A probe for the document the view lives in. */}
       <View ref={probe} style={{ position: 'absolute', width: 0, height: 0 }} />
-      {read(props.portal) === false ? body : <Portal>{body}</Portal>}
+      {flow === null ? body : <Over flow={flow}>{body}</Over>}
     </>
   );
 }

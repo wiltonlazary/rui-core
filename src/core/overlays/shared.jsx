@@ -24,6 +24,7 @@ import { transitionStyle, presetOf } from '../misc/collapse.jsx';
 import { $tween } from '../misc/tween.js';
 import { collide } from './collide.js';
 import { labelsIn } from '../../theme/labels.js';
+import { $flow } from '../flow.jsx';
 
 // ---------------------------------------------------------------------------
 // State
@@ -272,17 +273,20 @@ export const activeOf = node => (node != null && typeof node.getRootNode === 'fu
  * positioned ancestor: the viewport for an application's root, a frame's
  * box for a root nested in one; on ren-canv the portal layer is as wide
  * and as high as the viewport. `prevent` cancels those default actions
- * on it (a menu's backdrop: the browser's context menu).
- * @param {{ layer?: any, portal?: any, into?: any, style?: any, children?: any, onPointerDown?: any, onPointerCancel?: any, onPress?: any, onKey?: any, ref?: any, prevent?: any }} props
+ * on it (a menu's backdrop: the browser's context menu); `dir` is the way
+ * its content reads there (`$flow`'s, from where it is opened; in place it
+ * inherits it).
+ * @param {{ layer?: any, dir?: any, portal?: any, into?: any, style?: any, children?: any, onPointerDown?: any, onPointerCancel?: any, onPress?: any, onKey?: any, ref?: any, prevent?: any }} props
  */
 export function Layer(props) {
   const style = () => ({ position: 'absolute', inset: 0, zIndex: read(props.layer) ?? LAYERS.sheet, ...read(props.style) });
+  const inPlace = read(props.portal) === false;
   const content = (
-    <View ref={props.ref} style={style} onKey={props.onKey} onPointerDown={props.onPointerDown} onPointerCancel={props.onPointerCancel} onPress={props.onPress} prevent={props.prevent}>
+    <View ref={props.ref} dir={inPlace ? undefined : props.dir} style={style} onKey={props.onKey} onPointerDown={props.onPointerDown} onPointerCancel={props.onPointerCancel} onPress={props.onPress} prevent={props.prevent}>
       {props.children}
     </View>
   );
-  if (read(props.portal) === false) return content;
+  if (inPlace) return content;
   return <Portal into={props.into}>{content}</Portal>;
 }
 
@@ -301,19 +305,20 @@ export function sideOf(at) {
 /**
  * The placement box's style: on `side` of its anchor box, `offset` away,
  * its child aligned by `align`; `full` makes the child as wide (or high)
- * as the anchor.
- * @param {Side} side @param {Align} align @param {number} offset @param {boolean} full
+ * as the anchor. The sides are physical: beside the anchor the child keeps
+ * to it whichever way rows run (`rtl`: right to left).
+ * @param {Side} side @param {Align} align @param {number} offset @param {boolean} full @param {boolean} rtl
  * @returns {Record<string, any>}
  */
-export function placement(side, align, offset, full) {
+export function placement(side, align, offset, full, rtl) {
   const justify = align;
   switch (side) {
     case 'top':
       return { position: 'absolute', bottom: '100%', left: 0, right: 0, padding: [0, 0, offset, 0], direction: 'row', justify, align: full ? 'stretch' : 'end' };
     case 'left':
-      return { position: 'absolute', right: '100%', top: 0, bottom: 0, padding: [0, offset, 0, 0], direction: 'column', justify, align: 'end' };
+      return { position: 'absolute', right: '100%', top: 0, bottom: 0, padding: [0, offset, 0, 0], direction: 'column', justify, align: rtl ? 'start' : 'end' };
     case 'right':
-      return { position: 'absolute', left: '100%', top: 0, bottom: 0, padding: [0, 0, 0, offset], direction: 'column', justify, align: 'start' };
+      return { position: 'absolute', left: '100%', top: 0, bottom: 0, padding: [0, 0, 0, offset], direction: 'column', justify, align: rtl ? 'end' : 'start' };
     default:
       return { position: 'absolute', top: '100%', left: 0, right: 0, padding: [offset, 0, 0, 0], direction: 'row', justify, align: 'start' };
   }
@@ -342,6 +347,10 @@ const same = (a, b) => a !== null && b !== null && Object.keys(a).every(k => Mat
  * the viewport or the panel resizes, and when `follow` (given the
  * measure) is called, as the trigger's onResize.
  * The result goes to `fit` (a signal of a Fit, or null before a measure).
+ *
+ * It reads the way its trigger does: the portal layer is outside the `dir`
+ * above the trigger, so a probe in the trigger's wrapper tells it
+ * (`$flow`), and an alignment's start and end are that way's.
  * @param {{ anchor: () => any, portal: () => boolean, at: () => string | undefined, offset: () => number, width: () => any, layer: () => number, children?: any, collision?: () => any, active?: () => boolean, fit?: any, follow?: (measure: () => void) => void }} props
  */
 export function Placed(props) {
@@ -358,6 +367,7 @@ export function Placed(props) {
   let screen = null;
   /** @type {any} */
   let child = null;
+  const flow = $flow();
   const collision = () => ({ flip: true, slide: true, ...(props.collision?.() ?? null) });
   const measure = () => {
     const r = rectOf(node);
@@ -372,7 +382,7 @@ export function Placed(props) {
     if (v === null || d === null || (d.width === 0 && d.height === 0)) return;
     const [side, align] = sideOf($untrack(R, props.at));
     const m = $untrack(R, collision);
-    const next = collide(r, d, v, { side, align, offset: $untrack(R, props.offset), clear: $untrack(R, ui.theme).spacing.xs, flip: m.flip !== false, slide: m.slide !== false });
+    const next = collide(r, d, v, { side, align, offset: $untrack(R, props.offset), clear: $untrack(R, ui.theme).spacing.xs, flip: m.flip !== false, slide: m.slide !== false, rtl: $untrack(R, flow.rtl) });
     const was = /** @type {Fit | null} */ ($untrack(R, () => $read(fit)));
     if (was === null || was.side !== next.side || was.shift !== next.shift || was.center !== next.center || was.length !== next.length) $write(fit, next);
   };
@@ -387,6 +397,7 @@ export function Placed(props) {
     $watch(R, active, on => {
       if (on) measure();
     });
+    $watch(R, flow.rtl, follow);
     $scrolls(follow);
     // Any other move of the trigger: a layout shift above it, a transform, an animation.
     $moves(node, follow);
@@ -398,7 +409,7 @@ export function Placed(props) {
   };
   const place = () => {
     const [side, align] = at();
-    return placement(side, align, props.offset(), props.width() === 'trigger');
+    return placement(side, align, props.offset(), props.width() === 'trigger', flow.rtl());
   };
   /** @returns {Record<string, any>} */
   const inner = () => {
@@ -428,20 +439,25 @@ export function Placed(props) {
     return (
       <Portal into={node}>
         <View style={() => ({ position: 'absolute', inset: 0, zIndex: props.layer(), pointerEvents: 'none' })}>{content}</View>
+        {can ? flow.probe() : null}
       </Portal>
     );
   return (
-    <Portal>
-      <View ref={(/** @type {any} */ n) => (layer = n)} style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} onResize={follow} />
-      <View
-        style={() => {
-          const b = $read(box);
-          return { position: 'absolute', left: b.x, top: b.y, width: b.width, height: b.height, zIndex: props.layer(), pointerEvents: 'none' };
-        }}
-      >
-        {content}
-      </View>
-    </Portal>
+    <>
+      <Portal into={node}>{flow.probe()}</Portal>
+      <Portal>
+        <View ref={(/** @type {any} */ n) => (layer = n)} style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} onResize={follow} />
+        <View
+          dir={flow.dir}
+          style={() => {
+            const b = $read(box);
+            return { position: 'absolute', left: b.x, top: b.y, width: b.width, height: b.height, zIndex: props.layer(), pointerEvents: 'none' };
+          }}
+        >
+          {content}
+        </View>
+      </Portal>
+    </>
   );
 }
 

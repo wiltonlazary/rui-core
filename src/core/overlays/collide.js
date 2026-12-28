@@ -20,9 +20,10 @@ import { tables } from '../../own.js';
 /**
  * The options: the `side` and `align` asked for, `offset` px between the
  * trigger and the panel, `clear` px kept from the viewport's edges while
- * sliding, and whether it may `flip` to the other side or `slide` along
- * its own.
- * @typedef {{ side: Side, align: Align, offset: number, clear: number, flip?: boolean, slide?: boolean }} CollideOptions
+ * sliding, whether it may `flip` to the other side or `slide` along
+ * its own, and whether rows run right to left (`rtl`: above and below the
+ * trigger, the start is then the right).
+ * @typedef {{ side: Side, align: Align, offset: number, clear: number, flip?: boolean, slide?: boolean, rtl?: boolean }} CollideOptions
  */
 
 /** @type {Record<Side, Side>} */
@@ -78,12 +79,14 @@ export function collide(trigger, panel, viewport, o) {
   const L = across ? panel.width : panel.height;
   const vs = across ? viewport.x : viewport.y;
   const ve = vs + (across ? viewport.width : viewport.height);
-  const p0 = o.align === 'start' ? ts : o.align === 'end' ? te - L : (ts + te) / 2 - L / 2;
+  /** Its start is the far end, at the right. */
+  const back = across && o.rtl === true;
+  const p0 = o.align === 'center' ? (ts + te) / 2 - L / 2 : (o.align === 'start') !== back ? ts : te - L;
   let p = p0;
   if (o.slide !== false) {
     const lo = vs + o.clear;
     const hi = ve - o.clear - L;
-    p = hi < lo ? lo : clamp(p0, lo, hi);
+    p = hi < lo ? (back ? hi : lo) : clamp(p0, lo, hi);
     if (Math.abs(p - p0) < 1) p = p0;
     // At least half of the smaller of the two keeps facing the other.
     const half = Math.min(te - ts, L) / 2;

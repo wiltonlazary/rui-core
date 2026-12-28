@@ -377,7 +377,7 @@ describe('Modal', () => {
     dispose();
   });
 
-  it('removed while open with the part of the page around it, gives the focus to the opener built anew', () => {
+  for (const first of [false, true]) it(`removed while open with the part of the page around it, gives the focus to the opener built anew, ${first ? 'after' : 'before'} the dialog there`, () => {
     const clock = manualClock();
     const st = states();
     const view = app(clock, () => {
@@ -388,14 +388,13 @@ describe('Modal', () => {
           {() => {
             $read(version);
             const open = $signal($active(), false);
-            return (
-              <View>
-                <Button onPress={() => $write(open, true)}>Edit</Button>
-                <Modal open={open} onOpenChange={(/** @type {boolean} */ v) => $write(open, v)} title="Hello" size="xs">
-                  <Text>Inside</Text>
-                </Modal>
-              </View>
+            const opener = <Button onPress={() => $write(open, true)}>Edit</Button>;
+            const dialog = (
+              <Modal open={open} onOpenChange={(/** @type {boolean} */ v) => $write(open, v)} title="Hello" size="xs">
+                <Text>Inside</Text>
+              </Modal>
             );
+            return <View>{first ? [dialog, opener] : [opener, dialog]}</View>;
           }}
         </View>
       );

@@ -10,6 +10,7 @@ import { Menu, $menu } from './menu.jsx';
 import { Layer, focusStill, keyOf, handled } from './shared.jsx';
 import { boxOf, $nextFrame } from '../misc/tween.js';
 import { LAYERS } from '../../theme/layers.js';
+import { $flow } from '../flow.jsx';
 
 /**
  * A menu at a point: `open` (a value or an accessor), `onClose()` (Escape,
@@ -33,6 +34,7 @@ function Opened(props) {
   const R = $active();
   const layer = $writable($signal(R, /** @type {any} */ (null)));
   const open = () => read(props.open) === true;
+  const flow = $flow();
   // Escape closes it wherever the focus is (a pointer's opening leaves it in the field or on the page).
   $keys((/** @type {any} */ e) => {
     if (keyOf(e) !== 'Escape' || !$untrack(R, open)) return;
@@ -46,15 +48,18 @@ function Opened(props) {
     return { position: 'absolute', left: Math.round(p.x - box.x), top: Math.round(p.y - box.y), width: 1, height: 1 };
   };
   return (
-    <Layer layer={LAYERS.float} style={{ pointerEvents: 'none' }} ref={(/** @type {any} */ n) => $write(layer, n)}>
-      <Menu at="bottom-start" offset={2} refocus={false} open={open} onOpenChange={(/** @type {boolean} */ v) => (v ? undefined : props.onClose?.())}>
-        <Menu.Trigger style={place}>
-          <View style={{ width: 1, height: 1 }} />
-        </Menu.Trigger>
-        <Menu.Panel>{props.children}</Menu.Panel>
-        <Keyed open={open} keys={props.keys} />
-      </Menu>
-    </Layer>
+    <>
+      {flow.probe()}
+      <Layer layer={LAYERS.float} dir={flow.dir} style={{ pointerEvents: 'none' }} ref={(/** @type {any} */ n) => $write(layer, n)}>
+        <Menu at="bottom-start" offset={2} refocus={false} open={open} onOpenChange={(/** @type {boolean} */ v) => (v ? undefined : props.onClose?.())}>
+          <Menu.Trigger style={place}>
+            <View style={{ width: 1, height: 1 }} />
+          </Menu.Trigger>
+          <Menu.Panel>{props.children}</Menu.Panel>
+          <Keyed open={open} keys={props.keys} />
+        </Menu>
+      </Layer>
+    </>
   );
 }
 

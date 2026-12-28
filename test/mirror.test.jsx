@@ -4,7 +4,7 @@
 // item by item, so an offset written for one physical side shows. What is
 // physical by design is not listed: a Slider's track, a chart, a Window's
 // place, and code, which reads left to right anywhere. An open panel is laid
-// out in the overlay layer, not where it is opened from, so none is here.
+// out in the overlay layer, outside the `dir` it is opened under, and takes it.
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,17 +13,26 @@ import { $active, View, Show } from 'ren-core';
 import {
   Rui, Clock, manualClock, Text, $treeState, Tree, TreeSelect, NavItem, Outline, List, Accordion, Checkbox, Radio, Switch, Chip, TextInput, PasswordInput, NumberInput,
   Select, MultiSelect, Autocomplete, TagInput, Tag, FileInput, FieldGroup, Avatar, Timeline, Stepper, Pagination, Tabs, Table, Shell, Dot, ScrollBox, ScrollRow, Alert, Button, BackIcon,
-  ForwardIcon, SegmentedControl, Rating, ChevronIcon, Cascader,
+  ForwardIcon, SegmentedControl, Rating, ChevronIcon, Cascader, Popover, HoverCard, Tooltip, Menu, Modal, Drawer, Dialog, ActionBar, Floater, Pin,
 } from 'rui-core';
-import { JsonTree } from 'rui-core/more';
-import { Calendar, DayStrip, DateInput, TimeInput } from 'rui-core/dates';
+import { JsonTree, Window } from 'rui-core/more';
+import { Calendar, DayStrip, DateInput, DateSelect, TimeInput } from 'rui-core/dates';
 import { Editor, $editor } from 'rui-core/editor';
 import { Carousel } from 'rui-core/carousel';
+import { Notifications, $notifications } from 'rui-core/notifications';
+import { LoadBar, $loadBar } from 'rui-core/load-bar';
+import { Launcher, $launcher } from 'rui-core/launcher';
+import { Dropzone } from 'rui-core/dropzone';
 import { onDom, onSkia } from './harness.jsx';
 import { primitives } from './more-harness.jsx';
 
 const W = 480;
 const HIDDEN = 1;
+/** The kind of a drawn Action. */
+const ACTION = 5;
+
+/** What to do once the view being opened is built. @type {((ui: any) => void)[]} */
+let built = [];
 
 /** A view on Skia under a `dir` that can change. @param {'ltr' | 'rtl'} dir @param {() => any} view */
 function open(dir, view) {
@@ -55,6 +64,10 @@ function open(dir, view) {
     }
   };
   settle();
+  const acts = built;
+  built = [];
+  for (const act of acts) act(s);
+  if (acts.length > 0) settle();
   return { ...s, settle, turn: (/** @type {'ltr' | 'rtl'} */ to) => ($write(way, to), settle()) };
 }
 
@@ -259,10 +272,156 @@ describe('dir changed under a component', () => {
     });
 });
 
+/** A row of two parts of different widths: it shows which way it runs. */
+const pairOf = () => (
+  <View style={{ direction: 'row', gap: 4 }}>
+    <View style={{ width: 10, height: 10 }} />
+    <View style={{ width: 30, height: 10 }} />
+  </View>
+);
+/** A Popover open at `at`, its panel `w` px wide. @param {string} at @param {Record<string, any>} [props] @param {number} [w] */
+const popover = (at, props, w = 160) => (
+  <View style={{ padding: [100, 0, 100, 0], align: 'start' }}>
+    <Popover defaultOpen at={at} width={w} {...props}>
+      <Popover.Trigger><View style={{ width: 80, height: 20 }} /></Popover.Trigger>
+      <Popover.Panel>{pairOf()}</Popover.Panel>
+    </Popover>
+  </View>
+);
+/** Runs `act` once the view it is in is built (`open`), with what `of` gives there (a store) and the view. @param {{ act: (of: any, ui: any) => void, of?: () => any }} props */
+function Then(props) {
+  const store = props.of?.();
+  built.push(ui => props.act(store, ui));
+  return <T />;
+}
+
+/** Presses the first Action of a view, as a pointer does. @param {any} ui */
+function pressFirst(ui) {
+  if (ui.skia === undefined) {
+    const at = { bubbles: true, cancelable: true, button: 0, buttons: 1, pointerId: 1 };
+    const node = ui.nodes('Action')[0];
+    for (const type of ['pointerdown', 'pointerup']) node.dispatchEvent(new ui.window.PointerEvent(type, at));
+    return;
+  }
+  const box = primitives(ui).find(i => i.kind === ACTION).getBoundingClientRect();
+  ui.skia.press(box.x + box.width / 2, box.y + box.height / 2);
+  ui.skia.release(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+/** Each open over the page, from inside the View whose `dir` it takes. @type {Record<string, () => any>} */
+const PANELS = {
+  'Popover, aligned to its trigger': () => ['bottom-start', 'bottom', 'top-end'].map(at => popover(at)),
+  'Popover with an arrow': () => ['bottom-start', 'top'].map(at => popover(at, { arrow: true })),
+  'Popover wider than the room there, slid into it': () => popover('bottom-end', { arrow: true }, 300),
+  'Popover in place, slid too': () => popover('bottom-end', { portal: false }, 300),
+  HoverCard: () => <HoverCard open at="bottom-start"><HoverCard.Trigger><View style={{ width: 80, height: 20 }} /></HoverCard.Trigger><HoverCard.Panel>{pairOf()}</HoverCard.Panel></HoverCard>,
+  Tooltip: () => <Tooltip open at="bottom-start" label={pairOf()}><View style={{ width: 80, height: 20 }} /></Tooltip>,
+  'Select and MultiSelect': () => [<Select data={['a', 'bb']} defaultValue="a" defaultOpen />, <MultiSelect data={['a', 'bb']} defaultValue={['a']} defaultOpen />],
+  'DateSelect and its calendar': () => [<DateSelect defaultValue="2025-03-01" />, <Then act={(_, ui) => pressFirst(ui)} />],
+  Menu: () => (
+    <Menu defaultOpen at="bottom-start">
+      <Menu.Trigger><Button>open</Button></Menu.Trigger>
+      <Menu.Panel>
+        <Menu.Item start={<T />} end={<T />}>item</Menu.Item>
+        <Menu.Label>label</Menu.Label>
+      </Menu.Panel>
+    </Menu>
+  ),
+  Modal: () => <Modal defaultOpen title="title" size={300}>{pairOf()}</Modal>,
+  'a Popover open in a Modal': () => <Modal defaultOpen title="title" size={300}>{popover('bottom-start')}</Modal>,
+  'Drawer, from either end': () => ['start', 'end'].map(at => <Drawer defaultOpen at={at} title="title" size={200}>{pairOf()}</Drawer>),
+  'Drawer in place': () => <View style={{ height: 300 }}><Drawer defaultOpen portal={false} title="title" size={200}>{pairOf()}</Drawer></View>,
+  Dialog: () => <Dialog defaultOpen at={{ top: 20, left: 40 }} size={W - 80} closable>{pairOf()}</Dialog>,
+  ActionBar: () => <ActionBar defaultOpen>{pairOf()}<ActionBar.Close /></ActionBar>,
+  Floater: () => <Floater defaultPosition={{ top: 20, left: 40 }} w={W - 80}>{pairOf()}</Floater>,
+  Window: () => <Window portal title="title" defaultPosition={{ x: 40, y: 20 }} defaultSize={{ width: W - 80, height: 200 }} resizable={false}>{pairOf()}</Window>,
+  Notifications: () => ['top-start', 'bottom-end'].map(at => <Notifications at={at} timeout={false}><Then of={$notifications} act={n => n.show({ title: 'title', message: 'message' })} /></Notifications>),
+  LoadBar: () => <LoadBar><Then of={$loadBar} act={b => b.to(40)} /></LoadBar>,
+  Launcher: () => <Launcher actions={[{ id: 'a', label: 'action', start: <T />, hint: 'hint' }]}><Then of={$launcher} act={l => l.open()} /></Launcher>,
+  Pin: () => <Pin at={{ top: 0, left: 0, right: 0 }}>{pairOf()}</Pin>,
+};
+
+describe('an open panel takes the dir it is opened under', () => {
+  for (const [what, view] of Object.entries(PANELS))
+    it(what, () => {
+      const [ltr, rtl] = [open('ltr', view), open('rtl', view)];
+      mirrors(ltr, rtl, what);
+      ltr.dispose();
+      rtl.dispose();
+    });
+
+  for (const what of ['Popover, aligned to its trigger', 'Popover with an arrow', 'Select and MultiSelect', 'Menu', 'Modal', 'Drawer, from either end', 'ActionBar'])
+    it(`${what}: it turns at once while open, and back`, () => {
+      const [live, ltr, rtl] = [open('ltr', PANELS[what]), open('ltr', PANELS[what]), open('rtl', PANELS[what])];
+      live.turn('rtl');
+      mirrors(ltr, live, what);
+      live.turn('ltr');
+      mirrors(rtl, live, `${what}, back`);
+      for (const s of [live, ltr, rtl]) s.dispose();
+    });
+
+  it('on the DOM all of it reads that way: no dir of its own until the layout says, then the one it is opened under', () => {
+    for (const [what, view] of Object.entries(PANELS)) {
+      const clock = manualClock();
+      const ui = onDom(() => <Clock value={clock}><Rui><View dir="rtl" style={{ width: W }}>{view()}</View></Rui></Clock>);
+      const settle = () => {
+        $flush(ui.root);
+        ui.report();
+        clock.advance(1000);
+        $flush(ui.root);
+      };
+      settle();
+      const acts = built;
+      built = [];
+      for (const act of acts) act(ui);
+      settle();
+      const all = () => [...ui.document.body.querySelectorAll('[data-ren]')];
+      assert.ok(all().every(n => ['rtl', null].includes(n.getAttribute('dir'))), `${what}: no other dir`);
+      // happy-dom lays nothing out: the probes' points get the places a browser gives them.
+      const proto = ui.window.HTMLElement.prototype;
+      const base = proto.getBoundingClientRect;
+      proto.getBoundingClientRect = function () {
+        const point = (/** @type {any} */ n) => n?.style?.width === '2px' && n.style.height === '2px';
+        const probe = point(this) ? this.parentElement : point(this.firstElementChild) ? this : null;
+        if (probe === null) return base.call(this);
+        const back = probe.closest('[dir]')?.getAttribute('dir') === 'rtl' ? -1 : 1;
+        const x = this === probe ? 0 : 2 * back * [...probe.children].indexOf(this);
+        const [width, height] = this === probe ? [4, 2] : [2, 2];
+        return /** @type {any} */ ({ x, y: 0, left: x, top: 0, width, height, right: x + width, bottom: height });
+      };
+      settle();
+      // The prototype is every window's.
+      proto.getBoundingClientRect = base;
+      const out = all().filter(n => ['Label', 'Action', 'Edit'].includes(n.getAttribute('data-ren')) && n.closest('[dir]')?.getAttribute('dir') !== 'rtl');
+      assert.deepEqual(out.map(n => n.textContent), [], `${what}: every text and control under dir="rtl"`);
+      ui.dispose();
+    }
+  });
+
+  it('Tooltip.Follow reaches toward the end of its row from the pointer', () => {
+    const view = (/** @type {string | undefined} */ at) => () => <Tooltip.Follow at={at} label="tip"><View style={{ width: 200, height: 60 }} /></Tooltip.Follow>;
+    for (const at of [undefined, 'bottom-start', 'top-end', 'left', 'bottom']) {
+      const place = (/** @type {'ltr' | 'rtl'} */ dir) => {
+        const s = open(dir, view(at));
+        s.skia.move(dir === 'ltr' ? 100 : W - 100, 30);
+        s.settle();
+        return s;
+      };
+      const [ltr, rtl] = [place('ltr'), place('rtl')];
+      const [a, b] = [ltr, rtl].map(s => primitives(s).find(i => i.text === 'tip').parent.getBoundingClientRect());
+      // A side is where it says; what goes along the row turns with it.
+      if (at === 'left') assert.deepEqual([a.x + a.width, b.x + b.width], [88, W - 112]);
+      else assert.ok(Math.abs(b.x - (W - a.x - a.width)) < 1, `${at ?? 'bottom-end'}: at ${b.x}, not ${W - a.x - a.width}`);
+      ltr.dispose();
+      rtl.dispose();
+    }
+  });
+});
+
 // A write from outside the view (a timer, an answer, a store's method) runs with no view being built: what a
 // component listens to must be asked for as it is built, never from an effect such a write runs.
 describe('shown later, by code outside the view', () => {
-  for (const [what, view] of Object.entries(CASES))
+  for (const [what, view] of Object.entries({ ...CASES, ...PANELS }))
     it(what, () => {
       for (const on of [onDom, onSkia]) {
         /** @type {any} */
@@ -280,6 +439,10 @@ describe('shown later, by code outside the view', () => {
         settle();
         const before = ui.text();
         $write(shown, true);
+        settle();
+        const acts = built;
+        built = [];
+        for (const act of acts) act(ui);
         settle();
         assert.equal(before, '', 'nothing before');
         ui.dispose();

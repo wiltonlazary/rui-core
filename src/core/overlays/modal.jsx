@@ -7,7 +7,7 @@
 // layers several. Placed against the viewport, they stand clear of the
 // room notices take at its edges (notice-room.js).
 
-import { View, Label, Action, Show, Portal, read, $active, $context, $lookup, $owner, $cleanup, $watch, $untrack, $focus, $signal, $read, $write, $batch, $after } from 'ren-core';
+import { View, Label, Action, Show, read, $active, $context, $lookup, $owner, $cleanup, $watch, $untrack, $focus, $signal, $read, $write, $batch, $after } from 'ren-core';
 import { Clock } from '../../theme/motion.js';
 import { styled } from '../../theme/style.js';
 import { $ui } from '../../theme/theme.jsx';
@@ -18,6 +18,8 @@ import { Layer, $controlled, $presence, timingOf, motionOf, moved, Close, focus,
 import { DECOR } from '../../theme/meaning.js';
 import { ModalStack, StackContext, seat } from './modal-stack.jsx';
 import { tables } from '../../own.js';
+import { PROBES } from '../shown.js';
+import { $flow, Over } from '../flow.jsx';
 import { ScrollBox } from '../misc/misc.jsx';
 import { labelsIn } from '../../theme/labels.js';
 import { $noticeRoom } from './notice-room.js';
@@ -27,12 +29,19 @@ import { $noticeRoom } from './notice-room.js';
 /** A node's parent on every renderer: a DOM node's `parentNode`, a canvas item's `parent`. @param {any} n @returns {any} */
 const up = n => n.parentNode ?? n.parent ?? null;
 
-/** A node's children on every renderer: a DOM element's elements, a canvas item's items. @param {any} n @returns {any[]} */
+/** A canvas item's kinds are the primitives' first, then a text's and that of the marker a region keeps its place with (the DOM's text and comment nodes). */
+const PRIMITIVES = 8; // count: the primitives' kinds, 0 to 7
+
+/**
+ * A node's children on every renderer: a DOM element's elements, a canvas
+ * item's primitives. What is there only while a dialog is open (its probe,
+ * its regions' markers) counts in no place.
+ * @param {any} n @returns {any[]}
+ */
 const kids = n => {
-  if (n.children != null) return [...n.children];
-  const out = [];
-  for (let c = n.first ?? null; c != null; c = c.next) out.push(c);
-  return out;
+  const out = n.children != null ? [...n.children] : [];
+  if (n.children == null) for (let c = n.first ?? null; c != null; c = c.next) if (!(c.kind >= PRIMITIVES)) out.push(c);
+  return out.filter(c => !PROBES.has(c));
 };
 
 /**
@@ -238,6 +247,7 @@ function $dialog(props, kind) {
  * @property {'modal' | 'drawer'} kind
  * @property {any} named the Modal.Title's text, for the focus holder's name
  * @property {boolean} header a Header was built (the Body then starts under it)
+ * @property {ReturnType<typeof $flow>} flow the way rows run where it is opened, which its layer takes
  */
 
 /** The Modal or Drawer a part belongs to. */
@@ -279,14 +289,18 @@ function Frame(given, kind) {
   const d = $dialog(props, kind);
   member?.join(d.isOpen);
   /** @type {DialogValue} */
-  const ctx = { d, props, kind, named: undefined, header: false };
+  const ctx = { d, props, kind, named: undefined, header: false, flow: $flow() };
   return (
     <DialogContext value={ctx}>
       <Show when={d.presence.mounted}>
         {() => (
-          <Layer layer={d.layer} portal={props.portal} onKey={d.onKey} {...d.onBackdrop}>
-            {given.children}
-          </Layer>
+          <>
+            {/* Before the layer: it is heard first, so what opens inside with it (a Popover) reads its way at once. */}
+            {ctx.flow.probe()}
+            <Layer layer={d.layer} dir={ctx.flow.dir} portal={props.portal} onKey={d.onKey} {...d.onBackdrop}>
+              {given.children}
+            </Layer>
+          </>
         )}
       </Show>
     </DialogContext>
@@ -313,8 +327,8 @@ export function ModalBackdrop(props) {
 /** The drawer effects by edge. */
 const SLIDES = tables(/** @type {const} */ ({ left: 'slide-start', right: 'slide-end', top: 'slide-top', bottom: 'slide-bottom' }));
 
-/** A Drawer's `at` as its edge: 'start' and 'end' are the inline ends (left and right in left-to-right text). */
-const EDGES = tables(/** @type {Record<string, 'left' | 'right' | 'top' | 'bottom'>} */ ({ start: 'left', end: 'right', top: 'top', bottom: 'bottom' }));
+/** A Drawer's `at` as its edge: 'start' and 'end' ('end' for any other) are the inline ends, left and right where rows run left to right. @param {string} at @param {boolean} rtl @returns {'left' | 'right' | 'top' | 'bottom'} */
+const edgeOf = (at, rtl) => (at === 'top' || at === 'bottom' ? at : (at === 'start') !== rtl ? 'left' : 'right');
 
 /**
  * The content box (Modal.Content): placed by the frame's look (a
@@ -357,7 +371,7 @@ export function ModalContent(props) {
   const notices = $noticeRoom();
   const room = () => (portaled() ? { top: notices.top(), bottom: notices.bottom() } : { top: 0, bottom: 0 });
   if (c.kind === 'drawer') {
-    const side = () => EDGES[read(root.at) ?? 'end'] ?? 'right';
+    const side = () => edgeOf(read(root.at), c.flow.rtl());
     /** The edge box: along its edge at least the layer's length (its content's where the layer has none), the gap as padding. @returns {Record<string, any>} */
     const edge = () => {
       const s = side();
@@ -665,6 +679,7 @@ export function Dialog(props) {
     return typeof d === 'object' ? { escape: d.escape !== false, outside: d.outside === true } : dismissOf(d);
   };
   const portal = () => read(props.portal) !== false;
+  const flow = $flow();
   const notices = $noticeRoom();
   const style = styled(props, (theme, scheme) => {
     const page = pageColors(theme, scheme);
@@ -698,7 +713,7 @@ export function Dialog(props) {
   const body = styled({}, () => ({ direction: 'column', align: 'stretch', grow: 1, shrink: 1, minWidth: 0 }));
   const closable = () => partOf(read(props.closable), false);
   const content = (
-    <View ref={props.ref} role="dialog" aria-label={props['aria-label']} style={style} onKey={(/** @type {any} */ e) => keyOf(e) === 'Escape' && dismiss().escape && (handled(e), close())}>
+    <View ref={props.ref} role="dialog" aria-label={props['aria-label']} dir={/** @type {any} */ (() => (portal() ? flow.dir() : undefined))} style={style} onKey={(/** @type {any} */ e) => keyOf(e) === 'Escape' && dismiss().escape && (handled(e), close())}>
       <View style={body}>{props.children}</View>
       {() => {
         const c = closable();
@@ -713,7 +728,7 @@ export function Dialog(props) {
         portal() ? (
           <>
             {() => (dismiss().outside && isOpen() ? <Layer layer={() => read(props.layer) ?? LAYERS.sheet} onPointerDown={close} /> : null)}
-            <Portal>{content}</Portal>
+            <Over flow={flow}>{content}</Over>
           </>
         ) : (
           content

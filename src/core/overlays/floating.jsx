@@ -3,7 +3,7 @@
 // and a window dragged and resized with pointer capture, kept inside the
 // viewport.
 
-import { View, Action, Shape, Show, Portal, read, $active, $signal, $read, $write, $untrack, $watch, $context, $lookup, $resizes } from 'ren-core';
+import { View, Action, Shape, Show, read, $active, $signal, $read, $write, $untrack, $watch, $context, $lookup, $resizes } from 'ren-core';
 import { $ui } from '../../theme/theme.jsx';
 import { styled } from '../../theme/style.js';
 import { pageColors, radiusOf, shadowOf, spacing } from '../../theme/resolve.js';
@@ -13,6 +13,7 @@ import { $tween, $nextFrame } from '../misc/tween.js';
 import { DECOR } from '../../theme/meaning.js';
 import { handOn } from '../ref.js';
 import { labelsIn } from '../../theme/labels.js';
+import { $flow, Over } from '../flow.jsx';
 
 /**
  * Content pinned to a corner of the viewport (`position: fixed`,
@@ -29,12 +30,13 @@ export function Pin(props) {
     const inset = v => (v == null ? undefined : spacing(theme, v));
     return { position: 'fixed', top: inset(at.top), right: inset(at.right), bottom: inset(at.bottom), left: inset(at.left), zIndex: read(props.layer) ?? LAYERS.raised };
   });
+  const flow = read(props.portal) === false ? null : $flow();
   const view = (
-    <View ref={props.ref} style={style}>
+    <View ref={props.ref} dir={flow?.dir} style={style}>
       {props.children}
     </View>
   );
-  return read(props.portal) === false ? view : <Portal>{view}</Portal>;
+  return flow === null ? view : <Over flow={flow}>{view}</Over>;
 }
 
 /** The bar an ActionBar.Close closes: its `close()`. */
@@ -88,15 +90,16 @@ export function ActionBar(props) {
       ...moved(presence.t(), motion().effect ?? 'grow'),
     };
   });
+  const flow = read(props.portal) === false ? null : $flow();
   const content = (
-    <View style={holder}>
+    <View dir={flow?.dir} style={holder}>
       <View role="toolbar" aria-label={props['aria-label']} style={bar} onKey={(/** @type {any} */ e) => keyOf(e) === 'Escape' && escape() && (handled(e), close())}>
         <ActionBarContext value={{ close }}>{props.children}</ActionBarContext>
       </View>
     </View>
   );
   const shown = () => (read(props.persistent) === true ? true : presence.mounted());
-  const placed = read(props.portal) === false ? content : <Portal>{content}</Portal>;
+  const placed = flow === null ? content : <Over flow={flow}>{content}</Over>;
   return (
     <Show when={shown}>
       <View hidden={() => !presence.mounted()} style={{ position: 'absolute', width: 0, height: 0 }}>
@@ -369,6 +372,7 @@ export function Floater(props) {
     up,
     resize,
   };
+  const flow = read(props.portal) === false ? null : $flow();
   const view = (
     <>
       <View ref={(/** @type {any} */ n) => (screen = n)} style={{ position: 'fixed', inset: 0, pointerEvents: 'none' }} />
@@ -379,6 +383,7 @@ export function Floater(props) {
         }}
         role="dialog"
         aria-label={props['aria-label']}
+        dir={flow?.dir}
         style={style}
         onPointerDown={(/** @type {any} */ e) => down(e, false)}
         onPointerMove={move}
@@ -389,12 +394,12 @@ export function Floater(props) {
       </View>
     </>
   );
-  if (read(props.portal) === false) return view;
+  if (flow === null) return view;
   return (
-    <Portal>
+    <Over flow={flow}>
       <View ref={(/** @type {any} */ n) => (layer = n)} style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} />
       {view}
-    </Portal>
+    </Over>
   );
 }
 

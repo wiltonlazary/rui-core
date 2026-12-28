@@ -9,16 +9,17 @@
 // child. `Popover.Trigger` also takes a function child, given the props to
 // spread on the pressable itself (`onPress`, `onKey`).
 
-import { View, Label, Show, Portal, read, $active, $signal, $read, $write, $context, $lookup, $untrack, $watch, $focus, $writable, $owner, $cleanup } from 'ren-core';
+import { View, Label, Show, read, $active, $signal, $read, $write, $context, $lookup, $untrack, $watch, $focus, $writable, $owner, $cleanup } from 'ren-core';
 import { styled } from '../../theme/style.js';
 import { pageColors, radiusOf, shadowOf, sized, tooltipColors } from '../../theme/resolve.js';
 import { $ui } from '../../theme/theme.jsx';
 import { LAYERS } from '../../theme/layers.js';
 import { Placed, Layer, Arrow, $controlled, $presence, timingOf, motionOf, $delay, moved, sideOf, focus, focusStill, STILL, keyOf, rectOf, partOf, dismissOf, handled, activeOf } from './shared.jsx';
-import { $nextFrame } from '../misc/tween.js';
+import { $nextFrame, bordersOf } from '../misc/tween.js';
 import { tables } from '../../own.js';
 import { TriggerMeaning, state as ariaState, $uid } from '../../theme/meaning.js';
 import { handOn } from '../ref.js';
+import { $flow, Over } from '../flow.jsx';
 
 /**
  * @typedef {object} PopoverStore
@@ -443,7 +444,10 @@ export function Panel(props) {
     // Centered (arrow.at 'center', or a centered placement): at the trigger's center where measured, within arrow.offset of the ends.
     const centered = a.at === 'center' || align === 'center';
     const offset = a.offset ?? theme.sizes.box.arrow.offset;
-    const at = centered && f !== null && f.length > 0 ? Math.min(Math.max(f.center - s, offset), Math.max(offset, f.length - offset - 2 * s)) : null;
+    // The fit is of the panel's outer box; the arrow is placed within its border.
+    const edge = bordersOf(look());
+    const [near, far] = side === 'top' || side === 'bottom' ? [edge.left, edge.right] : [edge.top, edge.bottom];
+    const at = centered && f !== null && f.length > 0 ? Math.min(Math.max(f.center - near - s, offset), Math.max(offset, f.length - near - far - offset - 2 * s)) : null;
     const colors = props.arrowColors?.() ?? { background: pageColors(theme, scheme).raised, border: pageColors(theme, scheme).rule };
     return Arrow({ side, align: centered ? 'center' : align, size: s, offset, background: colors.background, border: colors.border, at });
   };
@@ -593,8 +597,8 @@ export function Tooltip(props) {
 /**
  * A tooltip that follows the pointer over its trigger
  * (Tooltip.Follow): `label`, `offset` (`sizes.box.follow`, 12), `at` ('bottom-end': below the
- * pointer, reaching toward the end; or 'top', 'left', 'right', each with
- * -start and -end), `color`, `radius` ('sm'), `disabled`, `layer`
+ * pointer, reaching toward the end of the row it is in; or 'top', 'left',
+ * 'right', each with -start and -end), `color`, `radius` ('sm'), `disabled`, `layer`
  * (`LAYERS.tip`). Where the portal's container cannot be measured it is
  * not shown.
  * @param {Record<string, any>} props
@@ -604,6 +608,7 @@ export function TooltipFollow(props) {
   const at = $signal(R, /** @type {{ x: number, y: number } | null} */ (null));
   /** @type {any} */
   let origin = null;
+  const flow = $flow();
   const move = (/** @type {any} */ e) => {
     if (read(props.disabled)) return;
     const o = rectOf(origin) ?? { x: 0, y: 0 };
@@ -616,8 +621,10 @@ export function TooltipFollow(props) {
     const [side, align] = sideOf(read(props.at) ?? 'bottom-end');
     // Its near edge `off` from the pointer on its side (the far one moved by its own size: a translate,
     // so a tooltip above or to the left never covers the pointer), and across it: '-end' reaching toward
-    // the end from the pointer, '-start' toward the start, none centered on it.
-    const across = align === 'end' ? '0%' : align === 'start' ? '-100%' : '-50%';
+    // the end from the pointer, '-start' toward the start, none centered on it. Above and below, the end
+    // is where the row runs to; beside, it is down.
+    const back = (side === 'top' || side === 'bottom') && flow.rtl();
+    const across = align === 'center' ? '-50%' : (align === 'end') !== back ? '0%' : '-100%';
     const place =
       side === 'left'
         ? { left: p.x - off, top: p.y, translate: ['-100%', across] }
@@ -641,12 +648,12 @@ export function TooltipFollow(props) {
     <View style={{ self: 'start', align: 'start' }} onPointerMove={move} onPointerEnter={move} onPointerLeave={() => $write(at, null)}>
       {props.children}
       <Show when={() => $read(at) !== null}>
-        <Portal>
+        <Over flow={flow}>
           <View ref={(/** @type {any} */ n) => (origin = n)} style={{ position: 'absolute', top: 0, left: 0, width: 0, height: 0 }} />
-          <View role="tooltip" style={look}>
+          <View role="tooltip" dir={flow.dir} style={look}>
             {typeof props.label === 'object' ? props.label : <Label text={props.label} />}
           </View>
-        </Portal>
+        </Over>
       </Show>
     </View>
   );

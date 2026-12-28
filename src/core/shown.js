@@ -8,10 +8,14 @@ export const parentOf = n => n?.parentNode ?? n?.parent ?? null;
 const firstOf = n => n.firstChild ?? n.first ?? null;
 /** A node's next sibling. @param {any} n */
 const nextOf = n => n.nextSibling ?? n.next ?? null;
-/** A node's children, in tree order. @param {any} n @returns {any[]} */
+
+/** The nodes that only measure (flow.jsx's probe): in the tree, no part of what it shows. @type {WeakSet<any>} */
+export const PROBES = new WeakSet();
+
+/** A node's children, in tree order, the probes left out. @param {any} n @returns {any[]} */
 export const kidsOf = n => {
   const out = [];
-  for (let c = firstOf(n); c !== null; c = nextOf(c)) out.push(c);
+  for (let c = firstOf(n); c !== null; c = nextOf(c)) if (!PROBES.has(c)) out.push(c);
   return out;
 };
 

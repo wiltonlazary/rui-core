@@ -21,6 +21,7 @@ import { labelsIn } from '../../theme/labels.js';
 import { $ui } from '../../theme/theme.jsx';
 import { $breakpoints, breakpointOf } from '../../theme/breakpoints.js';
 import { $claimRoom } from '../../core/overlays/notice-room.js';
+import { $flow } from '../../core/flow.jsx';
 
 /** @typedef {import('./store.js').NotificationsStore} NotificationsStore */
 /** @typedef {import('./store.js').NotificationData} NotificationData */
@@ -98,6 +99,7 @@ export function Notifications(props) {
   const ui = $ui();
   const bp = $breakpoints();
   const portaled = read(props.portal) !== false;
+  const flow = portaled ? $flow() : null;
   // A narrow viewport (below the theme's `sm` breakpoint: a phone) has no room beside a sheet over it.
   const narrow = () => bp.width() < breakpointOf(ui.theme(), 'sm');
   const stack = (/** @type {NotificationPlace} */ position) => {
@@ -133,7 +135,7 @@ export function Notifications(props) {
             });
           }
           return (
-            <View role="region" aria-label={() => labelsIn().notifications} style={style} onResize={(/** @type {{ height: number }} */ box) => $write(height, box.height)}>
+            <View role="region" aria-label={() => labelsIn().notifications} dir={flow?.dir} style={style} onResize={(/** @type {{ height: number }} */ box) => $write(height, box.height)}>
               <For each={mine} by={(/** @type {Row} */ r) => r.key}>
                 {(/** @type {() => Row} */ row) => {
                   return <Item row={row} data={() => row().data} store={store} props={props} position={position} duration={duration} gone={gone} />;
@@ -148,8 +150,9 @@ export function Notifications(props) {
   const layer = <>{NOTIFICATION_PLACES.map(stack)}</>;
   return (
     <NotificationsContext value={store}>
-      {read(props.portal) === false ? <View style={{ position: 'absolute', inset: 0 }}>{layer}</View> : <Portal>{layer}</Portal>}
+      {flow === null ? <View style={{ position: 'absolute', inset: 0 }}>{layer}</View> : <Portal>{layer}</Portal>}
       {props.children}
+      {flow?.probe()}
     </NotificationsContext>
   );
 }

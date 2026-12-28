@@ -50,6 +50,18 @@ describe('collide', () => {
       for (const [key, value] of Object.entries(want)) assert.equal(/** @type {any} */ (fit)[key], value, `${key} of ${JSON.stringify(fit)}`);
     });
 
+  it('right to left it is the mirror image: the same side and length, slid and aimed the other way', () => {
+    const { width: W } = screen;
+    for (const [name, t, panel, o] of cases) {
+      const ltr = solve(t, panel, o);
+      const across = ltr.side === 'top' || ltr.side === 'bottom';
+      // Beside the trigger the sides are physical, and what goes along them runs down.
+      const rtl = across ? solve({ ...t, x: W - t.x - t.width }, panel, { ...o, rtl: true }) : solve(t, panel, { ...o, rtl: true });
+      const want = across ? { ...ltr, shift: -ltr.shift || 0, center: ltr.length - ltr.center } : ltr;
+      assert.deepEqual(rtl, want, name);
+    }
+  });
+
   it('answers whole px, the aim inside the panel', () => {
     for (const [, t, panel, o] of cases) {
       const fit = solve(t, panel, o);

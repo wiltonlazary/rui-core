@@ -647,7 +647,13 @@ focus: a ScrollBox at -1 is a skip link's target, focused by its ref's
   looks mirror too: a tree's levels, the room at a row's start or end, the
   lines between columns, and the glyphs that point along a row
   (Pagination's, a calendar's, a closed branch's); `ChevronIcon` turns as it
-  is told. A live change of `dir` turns them at once. Sliders, Compare,
+  is told. A live change of `dir` turns them at once. What opens over the
+  page (a panel, a Modal, a Drawer, a Dialog, a tooltip, an ActionBar, a
+  Floater, a portaled Window, a Pin, Notifications, a LoadBar, a Launcher)
+  is laid out in the portal layer and takes the `dir` of the place it is
+  opened from: an alignment's `-start` and `-end` and a Drawer's `start` and
+  `end` are that way's. (In worker mode, where nothing can be measured, one
+  in the portal layer takes the page's.) Sliders, Compare,
   charts, Gantt, a Book, a submenu (it opens to the right), the panels'
   `left` and `right` sides and the insets you give stay physical, and code
   reads left to right.

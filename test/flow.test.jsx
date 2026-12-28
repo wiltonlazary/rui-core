@@ -8,7 +8,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { $flush } from 'rrx-core';
 import { View } from 'ren-core';
-import { Rui, Clock, manualClock, Panes, Rating, Tabs, Menubar, Menu, Pagination, SegmentedControl, Tree, TreeSelect, Cascader, ScrollRow, Marquee, Text } from 'rui-core';
+import { Rui, Clock, manualClock, Popover, Panes, Rating, Tabs, Menubar, Menu, Pagination, SegmentedControl, Tree, TreeSelect, Cascader, ScrollRow, Marquee, Text } from 'rui-core';
 import { Sortable, JsonTree } from 'rui-core/more';
 import { Carousel } from 'rui-core/carousel';
 import { Calendar, DayStrip, TimeSlots } from 'rui-core/dates';
@@ -102,6 +102,30 @@ const onward = dir => (dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight');
 const backward = (/** @type {Dir} */ dir) => (dir === 'rtl' ? 'ArrowRight' : 'ArrowLeft');
 
 describe('the way of a row', () => {
+  it('is what it shows, whatever else measures in it: the probe of a panel open from its only item', () => {
+    for (const dir of DIRS) {
+      /** @type {any} */
+      let row = null;
+      const ui = open(dir, () => (
+        <View ref={(/** @type {any} */ n) => (row = n)} style={{ direction: 'row' }}>
+          <Popover defaultOpen>
+            <Popover.Trigger>
+              <View style={{ direction: 'row' }}>
+                <View style={{ width: 40, height: 20 }} />
+                <View style={{ width: 40, height: 20 }} />
+              </View>
+            </Popover.Trigger>
+            <Popover.Panel>
+              <Text>panel</Text>
+            </Popover.Panel>
+          </Popover>
+        </View>
+      ));
+      assert.equal(mirrored(row), dir === 'rtl', dir);
+      ui.dispose();
+    }
+  });
+
   it('is left to right where nothing says: no node, nothing laid out, one item', () => {
     const at = (/** @type {number} */ x, /** @type {number} */ y = 0) => ({ getBoundingClientRect: () => ({ x, y, width: 10, height: 10 }) });
     assert.equal(alongRow('ArrowLeft', () => parentOf(undefined)), 'ArrowLeft');

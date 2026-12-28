@@ -2,7 +2,7 @@
 // close, brought to the front of its root's windows when pressed. Drags and
 // resizes hold the pointer with capture.
 
-import { View, Label, Action, Shape, Show, Portal, read, $active, $untrack } from 'ren-core';
+import { View, Label, Action, Shape, Show, read, $active, $untrack } from 'ren-core';
 import { $ui } from '../../theme/theme.jsx';
 import { styled, pressLook } from '../../theme/style.js';
 import { pageColors, radiusOf, shadowOf } from '../../theme/resolve.js';
@@ -10,7 +10,7 @@ import { Close, $controlled, keyOf, partOf, handled } from '../../core/overlays/
 import { LAYERS } from '../../theme/layers.js';
 import { dragger, clamp, $stack } from './shared.js';
 import { DECOR, named } from '../../theme/meaning.js';
-import { Lead } from '../../core/flow.jsx';
+import { Lead, $flow, Over } from '../../core/flow.jsx';
 import { labelsIn } from '../../theme/labels.js';
 
 /** @typedef {{ x: number, y: number }} Point */
@@ -166,11 +166,13 @@ export function Window(props) {
       />
     );
   };
+  const flow = read(props.portal) === true ? $flow() : null;
   const content = (
     <View
       ref={props.ref}
       role="dialog"
       aria-label={props['aria-label'] ?? named(props.title)}
+      dir={flow?.dir}
       style={style}
       onPointerDown={front}
       onKey={(/** @type {any} */ e) => keyOf(e) === 'Escape' && escape() && (handled(e), close())}
@@ -215,6 +217,6 @@ export function Window(props) {
       </Show>
     </View>
   );
-  const placed = read(props.portal) === true ? <Portal>{content}</Portal> : content;
+  const placed = flow === null ? content : <Over flow={flow}>{content}</Over>;
   return <Show when={open.get}>{placed}</Show>;
 }

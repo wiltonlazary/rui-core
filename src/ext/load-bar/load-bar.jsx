@@ -13,6 +13,7 @@ import { $delay } from '../../core/overlays/shared.jsx';
 import { $elapsed } from '../../core/feedback/anim.js';
 import { $follow } from '../../core/misc/tween.js';
 import { labelsIn } from '../../theme/labels.js';
+import { $flow } from '../../core/flow.jsx';
 
 /** @typedef {import('ren-core').Graph} Root */
 /** @typedef {'idle' | 'running' | 'held' | 'finishing'} LoadBarPhase */
@@ -162,8 +163,10 @@ export function LoadBar(props) {
   const opacity = $follow(() => ($read(shown) ? 1 : 0), duration);
   const size = () => Number(read(props.size) ?? 2);
   const portal = read(props.portal) !== false;
+  const flow = $flow();
   const bar = (
     <View
+      dir={portal ? flow.dir : undefined}
       role="progressbar"
       aria-label={() => labelsIn().pageLoading}
       aria-valuenow={() => Math.round(store.value())}
@@ -179,13 +182,14 @@ export function LoadBar(props) {
         direction: 'row',
       })}
     >
-      <View style={() => ({ width: `${width()}%`, height: size(), background: colorOf(ui.theme(), ui.scheme(), read(props.color)), radius: [0, size(), size(), 0] })} />
+      <View style={() => ({ width: `${width()}%`, height: size(), background: colorOf(ui.theme(), ui.scheme(), read(props.color)), radius: flow.rtl() ? [size(), 0, 0, size()] : [0, size(), size(), 0] })} />
     </View>
   );
   return (
     <LoadBarContext value={store}>
       {portal ? <Portal>{bar}</Portal> : bar}
       {props.children}
+      {flow.probe()}
     </LoadBarContext>
   );
 }
