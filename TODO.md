@@ -18,6 +18,17 @@
   each frame in Chrome (30: under 0.1 ms). A Lead after the field
   (`src/core/flow.jsx`) says the same side without measuring, once a press
   on it reaches the field.
+- **Bare text on both sides of an open overlay stands on two lines.** Its
+  probe (`src/core/flow.jsx`) is a box where the overlay is written, and a
+  box between two strings of a View makes each a part of its own:
+  `<Card>one <Modal /> two</Card>` is a line taller while the Modal is
+  open, and always around a Pin or a Floater. Text in a Text, or an overlay
+  before or after the text, keeps its line.
+- **An overlay in a filled Row takes an empty share of it.** A Modal, a
+  Drawer, a Dialog, an ActionBar or a component of two overlays written in a
+  `Row fill` (or in Breadcrumbs or a Button.Group) is a part that may show
+  something, open or closed: `shows` in `src/core/shown.js` leaves out a
+  lone probe only. Written after the row, it takes none.
 - **Two style names are not portable.** `alignSelf` in `src/core/overlays/modal.jsx`
   (the scroller of a tall Modal) and in `src/core/combobox/tags.jsx` (the
   button that closes the options) is CSS, which the canvases ignore; the
