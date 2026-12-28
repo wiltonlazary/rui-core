@@ -640,7 +640,7 @@ focus: a ScrollBox at -1 is a skip link's target, focused by its ref's
   canvases draw the nearest face they have (100 to 500 regular, 600 to 900
   bold).
 - A press handler is `onPress`, on every renderer.
-- Right to left (ren-core's `dir`, on a component or anywhere above it) the
+- Right to left (ren-core's `dir`, on a View anywhere above a component) the
   rows mirror, and with them what goes along a row: a drag (Panes, Sortable,
   Carousel, ScrollRow), a pressed star, the strip of a Carousel or a
   Marquee, and the arrow keys, which go the way they point. A component's
@@ -648,15 +648,18 @@ focus: a ScrollBox at -1 is a skip link's target, focused by its ref's
   lines between columns, and the glyphs that point along a row
   (Pagination's, a calendar's, a closed branch's); `ChevronIcon` turns as it
   is told. A live change of `dir` turns them at once. What opens over the
-  page (a panel, a Modal, a Drawer, a Dialog, a tooltip, an ActionBar, a
-  Floater, a portaled Window, a Pin, Notifications, a LoadBar, a Launcher)
-  is laid out in the portal layer and takes the `dir` of the place it is
-  opened from: an alignment's `-start` and `-end` and a Drawer's `start` and
-  `end` are that way's. (In worker mode, where nothing can be measured, one
-  in the portal layer takes the page's.) Sliders, Compare,
-  charts, Gantt, a Book, a submenu (it opens to the right), the panels'
-  `left` and `right` sides and the insets you give stay physical, and code
-  reads left to right.
+  page is laid out in the portal layer and takes the `dir` of its place in
+  the view: a panel, a menu and a tooltip their trigger's, a ContextMenu and
+  the field menu that of what was pressed, and a Modal, a Drawer, a Dialog,
+  an ActionBar, a Floater, a Pin, a portaled Window, a Dropzone.Screen,
+  Notifications, a LoadBar, a Launcher and Modals the one where they are
+  rendered (the text menu, the outermost Rui's). An alignment's `-start` and
+  `-end` and a Drawer's `start` and `end` are that way's. (In worker mode,
+  where nothing can be measured, one in the portal layer takes the page's.)
+  Sliders, Compare, charts, Gantt, a Book, a submenu (it opens to the right),
+  the panels' `left` and `right` sides, the motions' `start` (the left) and
+  `end` (the right) and the insets you give stay physical, and code reads
+  left to right.
 - Hooks are rrx-core operations (`$open`, …).
 
 ## Tests

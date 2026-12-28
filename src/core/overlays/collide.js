@@ -13,7 +13,7 @@ import { tables } from '../../own.js';
  * The answer: the `side` the panel goes on; `shift`, whole px it moves
  * along the cross axis from its aligned place (positive toward the right
  * or down); `length`, its cross-axis length rounded; `center`, whole px
- * from its cross start to where an arrow should aim (always inside it).
+ * from its left (or its top) to where an arrow should aim (always inside it).
  * @typedef {{ side: Side, shift: number, center: number, length: number }} Fit
  */
 
