@@ -421,23 +421,30 @@ describe('an open panel takes the dir it is opened under', () => {
     }
   });
 
-  it('Tooltip.Follow reaches toward the end of its row from the pointer', () => {
-    const view = (/** @type {string | undefined} */ at) => () => <Tooltip.Follow at={at} label="tip"><View style={{ width: 200, height: 60 }} /></Tooltip.Follow>;
-    for (const at of [undefined, 'bottom-start', 'top-end', 'left', 'bottom']) {
-      const place = (/** @type {'ltr' | 'rtl'} */ dir) => {
-        const s = open(dir, view(at));
-        s.skia.move(dir === 'ltr' ? 100 : W - 100, 30);
-        s.settle();
-        return s;
-      };
-      const [ltr, rtl] = [place('ltr'), place('rtl')];
-      const [a, b] = [ltr, rtl].map(s => primitives(s).find(i => i.text === 'tip').parent.getBoundingClientRect());
-      // A side is where it says; what goes along the row turns with it.
-      if (at === 'left') assert.deepEqual([a.x + a.width, b.x + b.width], [88, W - 112]);
-      else assert.ok(Math.abs(b.x - (W - a.x - a.width)) < 1, `${at ?? 'bottom-end'}: at ${b.x}, not ${W - a.x - a.width}`);
-      ltr.dispose();
-      rtl.dispose();
-    }
+  it('Tooltip.Follow reaches toward the end of its row from the pointer, and wraps in the room there', () => {
+    /** @type {Record<string, () => any>} */
+    const LABELS = { 'a word': () => 'tip', 'a row': pairOf, 'a text that wraps': () => <Text size="xs">A label of more than one line beside a pointer near either end of the page, and of one in none of them at all.</Text> };
+    for (const [label, of] of Object.entries(LABELS))
+      for (const at of [undefined, 'bottom-start', 'top-end', 'bottom', 'left', 'left-start', 'right-end'])
+        for (const from of [40, W / 2, W - 40]) {
+          const what = `${label}, ${at ?? 'bottom-end'}, the pointer ${from} px from the start`;
+          // A side is where it says; what goes along the row turns with it.
+          const beside = at !== undefined && /^(left|right)/.test(at);
+          const place = (/** @type {'ltr' | 'rtl'} */ dir) => {
+            const s = open(dir, () => <Tooltip.Follow at={at} label={of()}><View style={{ width: W, height: 300 }} /></Tooltip.Follow>);
+            s.skia.move(beside || dir === 'ltr' ? from : W - from, 150);
+            s.settle();
+            const tip = s.skia.overlay.last;
+            const boxes = [tip, ...(label === 'a row' ? [tip.first.first, tip.first.last] : [])].map(i => i.getBoundingClientRect());
+            s.dispose();
+            return boxes;
+          };
+          const [[a, ...held], [b, ...turned]] = [place('ltr'), place('rtl')];
+          const x = beside ? a.x : W - a.x - a.width;
+          assert.ok(Math.abs(b.x - x) < 1 && Math.abs(b.width - a.width) < 1, `${what}: ${b.width} px wide at ${b.x}, not ${a.width} at ${x}`);
+          assert.ok(Math.abs(b.y - a.y) < 1 && Math.abs(b.height - a.height) < 1, `${what}: ${b.height} px high at ${b.y}, not ${a.height} at ${a.y}`);
+          held.forEach((h, i) => assert.ok(Math.abs(turned[i].x - b.x - (a.x + a.width - h.x - h.width)) < 1, `${what}: part ${i} is not in a mirror`));
+        }
   });
 });
 

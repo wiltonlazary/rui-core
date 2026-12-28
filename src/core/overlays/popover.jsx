@@ -606,36 +606,49 @@ export function Tooltip(props) {
 export function TooltipFollow(props) {
   const R = $active();
   const at = $signal(R, /** @type {{ x: number, y: number } | null} */ (null));
+  /** The portal layer's box, by a View over it while the tooltip shows (null: not measured). */
+  const room = $signal(R, /** @type {import('./collide.js').Box | null} */ (null));
   /** @type {any} */
-  let origin = null;
+  let layer = null;
   const flow = $flow();
+  const measure = () => {
+    const box = rectOf(layer);
+    if (box !== null && box.width > 0) $write(room, box);
+  };
   const move = (/** @type {any} */ e) => {
     if (read(props.disabled)) return;
-    const o = rectOf(origin) ?? { x: 0, y: 0 };
-    $write(at, { x: (e?.x ?? e?.clientX ?? 0) - o.x, y: (e?.y ?? e?.clientY ?? 0) - o.y });
+    measure();
+    $write(at, { x: e?.x ?? e?.clientX ?? 0, y: e?.y ?? e?.clientY ?? 0 });
+  };
+  const leave = () => {
+    layer = null;
+    $write(at, null);
   };
   const look = styled({}, (theme, scheme) => {
     const c = tooltipColors(theme, scheme, read(props.color));
     const p = $read(at) ?? { x: 0, y: 0 };
+    const box = $read(room);
     const off = read(props.offset) ?? theme.sizes.box.follow;
     const [side, align] = sideOf(read(props.at) ?? 'bottom-end');
-    // Its near edge `off` from the pointer on its side (the far one moved by its own size: a translate,
-    // so a tooltip above or to the left never covers the pointer), and across it: '-end' reaching toward
-    // the end from the pointer, '-start' toward the start, none centered on it. Above and below, the end
-    // is where the row runs to; beside, it is down.
-    const back = (side === 'top' || side === 'bottom') && flow.rtl();
-    const across = align === 'center' ? '-50%' : (align === 'end') !== back ? '0%' : '-100%';
-    const place =
-      side === 'left'
-        ? { left: p.x - off, top: p.y, translate: ['-100%', across] }
-        : side === 'right'
-          ? { left: p.x + off, top: p.y, translate: ['0%', across] }
-          : side === 'top'
-            ? { left: p.x, top: p.y - off, translate: [across, '-100%'] }
-            : { left: p.x, top: p.y + off, translate: [across, '0%'] };
+    // Its near edge `off` from the pointer on its side (so it never covers the pointer), and across it: '-end'
+    // reaching toward the end from the pointer, '-start' toward the start, none centered on it. Above and
+    // below, the end is where the row runs to; beside, it is down.
+    const beside = side === 'left' || side === 'right';
+    const rtl = flow.rtl();
+    /** Where it reaches from the pointer: 1 right, -1 left, 0 both ways. */
+    const reach = side === 'left' ? -1 : side === 'right' ? 1 : align === 'center' ? 0 : (align === 'end') !== rtl ? 1 : -1;
+    const x = p.x - (box?.x ?? 0) + (beside ? reach * off : 0);
+    const y = p.y - (box?.y ?? 0) + (side === 'top' ? -off : side === 'bottom' ? off : 0);
+    // A label that wraps is as wide as the room from the edge it is placed by: its right one where it reaches
+    // left (once the layer is measured; moved there by its own size before), the start of the row where it is centered.
+    const byRight = box !== null && (reach < 0 || (reach === 0 && rtl));
+    const back = reach === 0 ? 50 : reach < 0 && !byRight ? 100 : 0;
+    const up = side === 'top' ? '-100%' : side === 'bottom' || align === 'end' ? '0%' : align === 'center' ? '-50%' : '-100%';
     return {
       position: 'absolute',
-      ...place,
+      ...(byRight ? { right: box.width - x } : { left: x }),
+      top: y,
+      translate: [`${byRight ? back : -back}%`, up],
       zIndex: read(props.layer) ?? LAYERS.tip,
       background: c.background,
       color: c.text,
@@ -645,11 +658,11 @@ export function TooltipFollow(props) {
     };
   });
   return (
-    <View style={{ self: 'start', align: 'start' }} onPointerMove={move} onPointerEnter={move} onPointerLeave={() => $write(at, null)}>
+    <View style={{ self: 'start', align: 'start' }} onPointerMove={move} onPointerEnter={move} onPointerLeave={leave}>
       {props.children}
       <Show when={() => $read(at) !== null}>
         <Over flow={flow}>
-          <View ref={(/** @type {any} */ n) => (origin = n)} style={{ position: 'absolute', top: 0, left: 0, width: 0, height: 0 }} />
+          <View ref={(/** @type {any} */ n) => (layer = n)} onResize={measure} style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} />
           <View role="tooltip" dir={flow.dir} style={look}>
             {typeof props.label === 'object' ? props.label : <Label text={props.label} />}
           </View>
