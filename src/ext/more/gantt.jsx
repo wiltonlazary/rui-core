@@ -11,6 +11,7 @@ import { pass } from '../../core/layout/layout.jsx';
 import { dragger, $barRoom } from './shared.js';
 import { DECOR } from '../../theme/meaning.js';
 import { labelsIn } from '../../theme/labels.js';
+import { keep, isKept } from '../../core/overlays/shared.jsx';
 
 const DAY = 86400000; // ms: one day
 
@@ -189,7 +190,7 @@ export function Gantt(props) {
       onPointerDown={(/** @type {any} */ e) => {
         // Not editable: the press goes on to the bar (a task press).
         if (!editable()) return;
-        e?.stopPropagation?.();
+        keep(e);
         const b = $untrack(R, bar);
         drag.down(e, { id: b.task.id, from: { start: b.start, end: b.end }, mode });
       }}
@@ -226,6 +227,7 @@ export function Gantt(props) {
       <View role="gridcell" aria-label={() => barName(bar())} style={() => ({ position: 'relative', width: width(), shrink: 0 })}>
         <View
           onPointerDown={(/** @type {any} */ e) => {
+            if (isKept(e)) return;
             const b = $untrack(R, bar);
             drag.down(e, { id: b.task.id, from: { start: b.start, end: b.end }, mode: 'move' });
           }}

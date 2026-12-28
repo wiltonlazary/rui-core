@@ -7,7 +7,7 @@ import { View, Shape, Action, read, $active, $signal, $read, $write } from 'ren-
 import { styled, pressLook } from '../../theme/style.js';
 import { $ui } from '../../theme/theme.jsx';
 import { pageColors, radiusOf, sized, colorOf } from '../../theme/resolve.js';
-import { chevronFigures, crossFigures } from '../overlays/shared.jsx';
+import { chevronFigures, crossFigures, keep, isKept } from '../overlays/shared.jsx';
 import { flag, named, state } from '../../theme/meaning.js';
 import { Lead } from '../flow.jsx';
 import { insetOf, disabledLook, sizeOf } from '../inputs/shared.js';
@@ -114,7 +114,7 @@ const touched = e => e?.pointerType === 'touch' || e?.pointerType === 'pen';
  * or the lightbox that just showed under it, picking an option there or
  * pressing its backdrop; and a touch the browser takes for a scroll
  * (`pointercancel`) opens nothing. A press that started in a part keeping
- * its pointerdown (a clear button, a tag's remove, the trigger) arms
+ * its pointerdown (`keep`: a clear button, a tag's remove, the trigger) arms
  * nothing, so its press, bubbling here, opens nothing either. Nothing while
  * `locked`, nor for another button than the main one (a right press is a
  * menu's). The box's `onPointerDown`, `onPointerCancel` and `onPress`.
@@ -125,7 +125,7 @@ export function boxPress(store, locked) {
   return {
     onPointerDown: (/** @type {any} */ e) => {
       armed = false;
-      if (locked() || (e?.button ?? 0) !== 0) return;
+      if (locked() || (e?.button ?? 0) !== 0 || isKept(e)) return;
       if (touched(e)) {
         armed = true;
         return;
@@ -161,7 +161,7 @@ export function editPress(store, locked) {
     onPointerDown: (/** @type {any} */ e) => {
       armed = false;
       if ((e?.button ?? 0) !== 0) return;
-      e?.stopPropagation?.();
+      keep(e);
       if (touched(e)) armed = true;
       else if (!locked()) store.open();
     },
@@ -266,7 +266,7 @@ export function Clear(props) {
   }));
   return (
     // Its pointerdown is its own (a clear button keeps its pointerdown): the field's opens the panel, whose backdrop would take the press.
-    <Action label={() => read(props.label) ?? labelsIn().clear} onPointerDown={(/** @type {any} */ e) => e.stopPropagation()} onPress={props.onPress} style={style}>
+    <Action label={() => read(props.label) ?? labelsIn().clear} onPointerDown={keep} onPress={props.onPress} style={style}>
       <Shape shapes={() => crossFigures(px(), pageColors(ui.theme(), ui.scheme()).quiet)} style={() => ({ width: px(), height: px(), shrink: 0 })} />
     </Action>
   );

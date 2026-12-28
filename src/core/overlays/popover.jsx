@@ -1,7 +1,8 @@
 // Popover, HoverCard and Tooltip: a panel placed against its trigger, in
 // the portal layer or inline (shared.jsx: Placed); a press or the keys on
 // the trigger (or hovering it) open it, and Escape, a press outside
-// (a transparent backdrop under the panel) or the trigger again close it.
+// (a transparent backdrop under the panel; in a worker the root's presses)
+// or the trigger again close it.
 //
 // The trigger is a wrapper View around the children: presses reach it as
 // the pointer events that bubble on every renderer (a press does not bubble
@@ -14,7 +15,7 @@ import { styled } from '../../theme/style.js';
 import { pageColors, radiusOf, shadowOf, sized, tooltipColors } from '../../theme/resolve.js';
 import { $ui } from '../../theme/theme.jsx';
 import { LAYERS } from '../../theme/layers.js';
-import { Placed, Layer, Arrow, $controlled, $presence, timingOf, motionOf, $delay, moved, sideOf, focus, focusStill, STILL, keyOf, rectOf, partOf, dismissOf, handled, activeOf } from './shared.jsx';
+import { Placed, Layer, Arrow, $controlled, $presence, timingOf, motionOf, $delay, moved, sideOf, focus, focusStill, STILL, keyOf, rectOf, partOf, dismissOf, handled, activeOf, measurable, $elsewhere, isKept, note, inWorker } from './shared.jsx';
 import { $nextFrame, bordersOf } from '../misc/tween.js';
 import { tables } from '../../own.js';
 import { TriggerMeaning, state as ariaState, $uid } from '../../theme/meaning.js';
@@ -44,6 +45,7 @@ import { $flow, Over } from '../flow.jsx';
  * @property {boolean} [keyboard] a key opens it (its focus then goes in)
  * @property {(key: string) => void} [arrow] an arrow key on the trigger while open (a menu moves into its items)
  * @property {any} [inside] the last event the panel saw: inline, the panel sits in the trigger's wrapper, and its events bubble there
+ * @property {any} [near] the last press the trigger's wrapper heard, on the trigger or, inline, in the panel, but those a field in it keeps (`note`)
  * @property {() => void} [follow] measures the placement again (the trigger resized)
  * @property {any} [panel] the panel's node (Panel sets it)
  * @property {() => boolean} [shown] false while it is open with nothing to see (a combobox without options): its backdrop then lets the pointer through
@@ -298,7 +300,8 @@ export function PopoverTrigger(props) {
   const R = $active();
   let down = false;
   const onPointerDown = (/** @type {any} */ e) => {
-    if ((e?.button ?? 0) !== 0 || (e != null && e === store.inside)) return;
+    note(store, e);
+    if ((e?.button ?? 0) !== 0 || isKept(e) || (e != null && e === store.inside)) return;
     down = true;
     store.setTrigger(e?.target ?? null);
   };
@@ -351,7 +354,7 @@ export function PopoverTrigger(props) {
   const focusing = { onFocusIn: store.focusIn, onFocusOut: store.focusOut };
   if (typeof children === 'function' && children.length >= 1) {
     return (
-      <View ref={store.setAnchor} style={() => ({ ...read(props.style) })} onResize={() => store.follow?.()} {...focusing} {...hover}>
+      <View ref={store.setAnchor} style={() => ({ ...read(props.style) })} onResize={() => store.follow?.()} onPointerDown={store.mode === 'click' && inWorker() ? e => note(store, e) : undefined} {...focusing} {...hover}>
         {children({ ...meaning, onPress: () => (store.mode === 'click' ? store.toggle() : undefined), onKey: (/** @type {any} */ e) => keyed(e, true), ref: store.setTrigger })}
       </View>
     );
@@ -388,11 +391,12 @@ export function panelStyle(root, props) {
 /**
  * The panel: shown while the popover is open, placed against the
  * trigger, over a transparent backdrop that closes it when pressed
- * (`dismiss.outside`; a press outside is taken by the backdrop, as no
- * portable way exists to see presses elsewhere on a canvas). Inline
- * (`portal` false, or in a worker) there is no backdrop: the layer
- * paints over the page, so it would cover the panel too; Escape, the
- * trigger and a choice close it. `ref` gets the panel's node.
+ * (`dismiss.outside`; a press outside is taken by the backdrop). Inline
+ * there is no backdrop: the portal layer paints over the page, so it would
+ * cover the panel too. With `portal` false, Escape, the trigger and a
+ * choice close it; in a worker, where it is inline as no node can be
+ * measured, a press elsewhere closes it too, and goes on to what it is on.
+ * `ref` gets the panel's node.
  * @param {Record<string, any>} props
  */
 export function PopoverPanel(props) {
@@ -411,6 +415,7 @@ export function PopoverPanel(props) {
  */
 export function Panel(props) {
   const store = /** @type {PopoverStore} */ (props.store);
+  const R = $active();
   const root = store.props;
   const ui = $ui();
   const motion = () => motionOf(read(root.motion));
@@ -460,7 +465,7 @@ export function Panel(props) {
   // Open by the keyboard, or trapping: the focus goes in once it is laid
   // out, to the first item (a Menu's), else trapping to the first focusable
   // inside (ren-core's `$focus`); nothing scrolls to it (`STILL`), the panel still on its way in.
-  $watch($active(), store.isOpen, open => {
+  $watch(R, store.isOpen, open => {
     if (open && (trap() || store.keyboard))
       later(() => {
         const item = store.first?.() ?? null;
@@ -473,9 +478,17 @@ export function Panel(props) {
     <Show when={() => (presence.mounted() || keep()) && store.anchor() != null}>
       {() => {
         const hover = store.hovers ? { onPointerEnter: store.enter, onPointerLeave: store.leave } : null;
+        // Under the panel, built before it: a backdrop, or in a worker what hears the presses elsewhere.
+        const outside = () => dismiss().outside && portal() && store.isOpen();
+        const under = () =>
+          measurable($untrack(R, store.anchor)) ? (
+            <Layer when={outside} layer={layer} onPointerDown={store.close} prevent={props.prevent} style={() => (store.shown?.() === false ? { pointerEvents: 'none' } : null)} />
+          ) : (
+            <Show when={() => outside() && store.shown?.() !== false}>{() => <Elsewhere store={store} />}</Show>
+          );
         return (
           <>
-            {() => (store.mode === 'click' && !store.hovers && dismiss().outside && portal() && store.isOpen() ? <Layer layer={layer} onPointerDown={store.close} prevent={props.prevent} style={() => (store.shown?.() === false ? { pointerEvents: 'none' } : null)} /> : null)}
+            {store.mode === 'click' && !store.hovers ? under() : null}
             <Placed
               anchor={store.anchor}
               portal={portal}
@@ -515,6 +528,12 @@ export function Panel(props) {
       }}
     </Show>
   );
+}
+
+/** While it stands, a press elsewhere closes the store's panel (`$elsewhere`). @param {{ store: PopoverStore }} props */
+function Elsewhere({ store }) {
+  $elsewhere(store);
+  return null;
 }
 
 Popover.Trigger = PopoverTrigger;

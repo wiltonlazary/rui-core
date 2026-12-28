@@ -14,7 +14,7 @@
 // false, or where a node cannot be measured, as a worker's Handle) the
 // placement box is a child of the trigger's wrapper, which is its anchor.
 
-import { View, Shape, Action, Portal, read, $active, $signal, $read, $write, $untrack, $watch, $lookup, $owner, $cleanup, $batch, $scrolls, $moves } from 'ren-core';
+import { View, Shape, Action, Portal, Show, read, $active, $signal, $read, $write, $untrack, $watch, $lookup, $owner, $cleanup, $batch, $scrolls, $moves, $presses, Runtime } from 'ren-core';
 import { Clock, MOTION } from '../../theme/motion.js';
 import { LAYERS } from '../../theme/layers.js';
 import { $ui } from '../../theme/theme.jsx';
@@ -275,20 +275,130 @@ export const activeOf = node => (node != null && typeof node.getRootNode === 'fu
  * and as high as the viewport. `prevent` cancels those default actions
  * on it (a menu's backdrop: the browser's context menu); `dir` is the way
  * its content reads there (`$flow`'s, from where it is opened; in place it
- * inherits it).
- * @param {{ layer?: any, dir?: any, portal?: any, into?: any, style?: any, children?: any, onPointerDown?: any, onPointerCancel?: any, onPress?: any, onKey?: any, ref?: any, prevent?: any }} props
+ * inherits it). `when` (an accessor) brings it and takes it away, its place
+ * in the portal layer kept: built before the panel it belongs under, it is
+ * under it whenever it comes.
+ * @param {{ layer?: any, dir?: any, portal?: any, into?: any, when?: () => boolean, style?: any, children?: any, onPointerDown?: any, onPointerCancel?: any, onPress?: any, onKey?: any, ref?: any, prevent?: any }} props
  */
 export function Layer(props) {
   const style = () => ({ position: 'absolute', inset: 0, zIndex: read(props.layer) ?? LAYERS.sheet, ...read(props.style) });
   const inPlace = read(props.portal) === false;
-  const content = (
+  const cover = () => (
     <View ref={props.ref} dir={inPlace ? undefined : props.dir} style={style} onKey={props.onKey} onPointerDown={props.onPointerDown} onPointerCancel={props.onPointerCancel} onPress={props.onPress} prevent={props.prevent}>
       {props.children}
     </View>
   );
+  const content = props.when === undefined ? cover() : <Show when={props.when}>{cover}</Show>;
   if (inPlace) return content;
   return <Portal into={props.into}>{content}</Portal>;
 }
+
+/**
+ * True for a worker's event: it says nothing of the node it is on (it is
+ * its own `target`, and has no `currentTarget`), and its
+ * `preventDefault` does nothing.
+ * @param {any} e
+ */
+export const remote = e => e != null && e.target === e;
+
+/** Whether what is built runs in a worker: its handlers that only mark a worker's events are left out elsewhere, as a canvas gives a touch to what hears it. */
+export const inWorker = () => $lookup(Runtime).runtime === 'worker';
+
+/**
+ * What a panel with no backdrop goes by: the last press on its trigger, in
+ * whose wrapper it lies (`near`), and the last event in it (`inside`).
+ * @typedef {{ close: () => void, near?: any, inside?: any }} Uncovered
+ */
+
+/** The panels open with no backdrop (`$elsewhere`), by root, the last opened last. @type {WeakMap<object, Uncovered[]>} */
+const uncovered = new WeakMap();
+
+/**
+ * Whether a panel with no backdrop is open in the root: a press elsewhere
+ * closes it alone, as one on a backdrop, so a dialog around leaves it.
+ * @param {object} R
+ */
+export const isUncovered = R => (uncovered.get(R)?.length ?? 0) > 0;
+
+/**
+ * Closes a panel that has no backdrop by a press elsewhere in the root,
+ * which goes on to what it is on: the panel lies in its trigger where a
+ * node cannot be measured (a worker's), and a backdrop, in the portal
+ * layer, would lie over it. Of several open, the last opened closes, as if
+ * its backdrop lay over the others; one whose trigger the press is on is
+ * passed over, as that press may have just opened it. Runs while the owner
+ * lives.
+ * @param {Uncovered} panel
+ */
+export function $elsewhere(panel) {
+  const R = $active();
+  const panels = uncovered.get(R) ?? [];
+  uncovered.set(R, panels);
+  // A menu opened at the point of a press: that press is the one on its trigger.
+  if (opener !== null) panel.near = opener;
+  opener = null;
+  panels.push(panel);
+  $cleanup(/** @type {any} */ ($owner(R)), () => void panels.splice(panels.indexOf(panel), 1));
+  // They hear a press in the order they opened: once the last has closed, none is left to hear it.
+  $presses((/** @type {any} */ e) => {
+    let i = panels.length - 1;
+    while (i >= 0 && panels[i].near === e && panels[i].inside !== e) i--;
+    if (panels[i] === panel && panel.inside !== e) panel.close();
+  });
+}
+
+/** The press in a worker that opens a menu at its point, until the menu stands (`opens`). @type {any} */
+let opener = null;
+
+/** Notes the press that opens a menu at its point (a right one). @param {any} e */
+export const opens = e => {
+  if (remote(e)) opener = e;
+};
+
+/** The last press kept in a worker (`keep`). @type {any} */
+let kept = null;
+
+/**
+ * Keeps a pointerdown to the part it is on: what is around it leaves it
+ * alone (a field, whose box would open its panel). It goes no further; in
+ * a worker, while a panel has no backdrop, it goes on marked (`isKept`),
+ * as that panel closes by it (`$elsewhere`).
+ * @param {any} e
+ */
+export const keep = e => {
+  answered = null;
+  if (remote(e) && isUncovered($active())) kept = e;
+  else e?.stopPropagation?.();
+};
+
+/** Whether a part of what hears a pointerdown keeps it (`keep`). @param {any} e */
+export const isKept = e => e != null && e === kept;
+
+/** Notes a press a trigger's wrapper hears as one on the trigger (`near`): what a field in the trigger keeps is a press elsewhere. @param {{ near?: any }} store @param {any} e */
+export const note = (store, e) => {
+  if (!isKept(e)) store.near = e;
+};
+
+/** The part that answered a key in a worker, the key's press still to come (`answer`). @type {object | null} */
+let answered = null;
+
+/**
+ * Keeps Enter or Space on a part's focused Action to what the part does
+ * with it: the press it makes is prevented or, in a worker, where nothing
+ * prevents it, let go by (`isAnswered`).
+ * @param {any} e @param {object} part
+ */
+export const answer = (e, part) => {
+  prevent(e);
+  answered = remote(e) ? part : null;
+};
+
+/** Whether a press on the part's Action is the one of a key it answered (`answer`): a pointer's starts with one it keeps (`keep`). @param {object} part */
+export const isAnswered = part => {
+  const own = answered === part;
+  if (own) answered = null;
+  return own;
+};
 
 // ---------------------------------------------------------------------------
 // Placement

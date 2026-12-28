@@ -15,7 +15,7 @@ import { CloseButton } from '../../core/buttons/index.js';
 import { toSeconds, fromSeconds, formatTime, labelsOf } from './arith.js';
 import { $dateValue, fontOf, cellStyle } from './shared.jsx';
 import { state as aria, flag } from '../../theme/meaning.js';
-import { handled } from '../../core/overlays/shared.jsx';
+import { handled, remote } from '../../core/overlays/shared.jsx';
 import { $breakpoints } from '../../theme/breakpoints.js';
 import { $ui } from '../../theme/theme.jsx';
 import { labelsIn } from '../../theme/labels.js';
@@ -532,7 +532,8 @@ export function TimeSlots(props) {
     const keys = (/** @type {any} */ e) => {
       const k = alongRow(e.key, () => data().map(t => nodes.get(t)));
       const cols = $untrack(R, columns);
-      if (k === 'Enter' || k === ' ') {
+      // In a worker the key presses the slot too (nothing there prevents it), and that press chooses it.
+      if ((k === 'Enter' || k === ' ') && !remote(e)) {
         e.preventDefault?.();
         press(time());
         return;

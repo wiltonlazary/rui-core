@@ -12,7 +12,7 @@ import { styled, pressLook } from '../../theme/style.js';
 import { pageColors, colorOf, radiusOf, shadowOf } from '../../theme/resolve.js';
 import { alpha } from '../../theme/colors.js';
 import { $popover, PopoverContext, PopoverTrigger, Panel } from './popover.jsx';
-import { $controlled, focus, keyOf, prevent, ActionRow, checkFigures, partOf } from './shared.jsx';
+import { $controlled, focus, keyOf, prevent, ActionRow, checkFigures, partOf, remote } from './shared.jsx';
 import { DECOR, flag, marks, state } from '../../theme/meaning.js';
 import { $typeAhead } from '../misc/type-ahead.js';
 import { Chevron } from '../data/parts.jsx';
@@ -263,7 +263,8 @@ export function MenuItem(props) {
   const onKey = (/** @type {any} */ e) => {
     props.onKey?.(e);
     const key = keyOf(e);
-    if (key === 'Enter' || key === ' ') {
+    // In a worker the key presses the item too (nothing there prevents it), and that press chooses it.
+    if ((key === 'Enter' || key === ' ') && !remote(e)) {
       prevent(e);
       choose(e);
     }

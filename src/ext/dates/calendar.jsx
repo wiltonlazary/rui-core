@@ -24,6 +24,7 @@ import { $settings, $dateValue, daySize, fontOf, cellStyle, TodayDot } from './s
 import { DECOR, flag, state as aria } from '../../theme/meaning.js';
 import { alongRow } from '../../core/flow.jsx';
 import { parentOf } from '../../core/shown.js';
+import { remote } from '../../core/overlays/shared.jsx';
 
 /** @typedef {import('./arith.js').CalendarView} CalendarView */
 /** @typedef {import('./shared.jsx').CellState} CellState */
@@ -67,8 +68,8 @@ function $cells() {
   };
 }
 
-/** Whether a key is Enter or Space. @param {string} key */
-const pressKey = key => key === 'Enter' || key === ' ';
+/** Whether a key chooses the date it is on: Enter or Space; in a worker they press it all the same (nothing there prevents it), and that press chooses it. @param {any} e */
+const pressKey = e => (e.key === 'Enter' || e.key === ' ') && !remote(e);
 
 /**
  * A calendar: it shows and moves, and selects nothing
@@ -288,7 +289,7 @@ export function Calendar(props) {
   /** A control's key handler. @param {CalendarView} l @param {() => string} date @param {() => void} press */
   const keysOf = (l, date, press) => (/** @type {any} */ e) => {
     if (still()) return;
-    if (pressKey(e.key)) {
+    if (pressKey(e)) {
       e.preventDefault?.();
       press();
       return;
@@ -808,12 +809,12 @@ export function DayStrip(props) {
     const cell = { view: 'month', date, shown: () => true, node: null };
     cells.add(cell);
     const keys = (/** @type {any} */ e) => {
-      const k = alongRow(e.key, () => parentOf(cell.node));
-      if (pressKey(k)) {
+      if (pressKey(e)) {
         e.preventDefault?.();
         press();
         return;
       }
+      const k = alongRow(e.key, () => parentOf(cell.node));
       const to = k === 'ArrowLeft' ? addDays(date(), -1) : k === 'ArrowRight' ? addDays(date(), 1) : k === 'Home' ? first() : k === 'End' ? addDays(first(), count() - 1) : null;
       if (to === null) return;
       e.preventDefault?.();

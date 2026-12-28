@@ -5,7 +5,7 @@ import { View, Label, Action, Edit, Shape, For, Show, read, $active, $signal, $m
 import { styled, pressLook } from '../../theme/style.js';
 import { $ui } from '../../theme/theme.jsx';
 import { pageColors } from '../../theme/resolve.js';
-import { $controlled, keyOf, prevent, checkFigures, ActionRow, handled } from '../overlays/shared.jsx';
+import { $controlled, keyOf, prevent, checkFigures, ActionRow, handled, keep, answer, isAnswered } from '../overlays/shared.jsx';
 import { $combobox } from './store.js';
 import { Combobox, ComboboxTrigger, ComboboxPanel, ComboboxNoMatch, optionLook } from './combobox.jsx';
 import { FieldBox, Outer, Opener, Clear, editStyle, $focused, comboOf, boxPress, editPress, boxOfField } from './field.jsx';
@@ -202,7 +202,7 @@ export function TreeSelect(props) {
     const key = alongRow(keyOf(e), () => boxOfField(store.trigger()));
     if (!$untrack(R, store.isOpen)) {
       if (key === 'ArrowDown' || key === 'Enter' || (key === ' ' && !searchable())) {
-        prevent(e);
+        (key === 'ArrowDown' ? prevent : answer)(e, store);
         store.open();
       }
       return;
@@ -229,7 +229,7 @@ export function TreeSelect(props) {
       if (at.children.length > 0 && $untrack(R, expanded.get).includes(at.value)) toggleOpen(at);
       else if (at.parent !== null) $write(cursor, list.indexOf(at.parent));
     } else if (key === 'Enter' && at !== undefined) {
-      prevent(e);
+      answer(e, store);
       choose(at);
     } else if (key === 'Escape' || key === 'Tab') {
       if (key === 'Escape' && $untrack(R, store.isOpen)) handled(e);
@@ -350,9 +350,9 @@ export function TreeSelect(props) {
                 ref={store.setTrigger}
                 label={() => read(props.placeholder) ?? labelsIn().options}
                 {...comboOf(props, store)}
-                onPress={() => !locked() && store.toggle()}
+                onPress={() => !isAnswered(store) && !locked() && store.toggle()}
                 // its pointerdown is its own: the box's opens the panel, whose backdrop would take the press it toggles with
-                onPointerDown={(/** @type {any} */ e) => e.stopPropagation()}
+                onPointerDown={keep}
                 onKey={onKey}
                 onFocus={focused.onFocus}
                 onBlur={focused.onBlur}

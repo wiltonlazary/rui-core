@@ -15,7 +15,7 @@ import { DECOR, state } from '../../theme/meaning.js';
 import { $eyedropper } from '../../hooks/input.js';
 import { later } from '../../hooks/shared.js';
 import { Panel, panelStyle } from '../overlays/popover.jsx';
-import { $controlled, keyOf, partOf, handled, activeOf, focus } from '../overlays/shared.jsx';
+import { $controlled, keyOf, partOf, handled, activeOf, focus, keep, isKept } from '../overlays/shared.jsx';
 import { handOn } from '../ref.js';
 import { Swatch } from '../data/badge.jsx';
 import { IconButton } from '../buttons/icon-button.jsx';
@@ -258,7 +258,7 @@ export function ColorInput(props) {
     const figure = node ?? <Shape style={() => ({ width: glyph(), height: glyph(), shrink: 0 })} shapes={() => pipetteShape(glyph(), pageColors(ui.theme(), ui.scheme()).quiet)} />;
     return (
       // Its pointerdown is its own: the field's opens the panel.
-      <View onPointerDown={(/** @type {any} */ e) => e?.stopPropagation?.()}>
+      <View onPointerDown={keep}>
         <IconButton variant="ghost" size={size} {...options} label={options.label ?? (() => labelsIn().pickColor)} disabled={locked} onPress={pick}>
           {figure}
         </IconButton>
@@ -325,7 +325,8 @@ export function ColorInput(props) {
         ref={store.setAnchor}
         onResize={() => store.follow?.()}
         onPointerDown={(/** @type {any} */ e) => {
-          if (e != null && e === store.inside) return;
+          store.near = e;
+          if ((e != null && e === store.inside) || isKept(e)) return;
           down = (e?.button ?? 0) === 0;
         }}
         onPointerUp={(/** @type {any} */ e) => {

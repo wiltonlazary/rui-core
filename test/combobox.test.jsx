@@ -913,6 +913,26 @@ describe('MultiSelect, TagInput, Autocomplete, Tag', () => {
     t.dispose();
   });
 
+  it('a field open with nothing to show stays open through a press on it, telling no change', () => {
+    /** @type {boolean[]} */
+    const told = [];
+    const t = setup(clock => app(clock, () => {
+      const store = $combobox({ onOpenChange: (/** @type {boolean} */ v) => told.push(v) });
+      return (
+        <Combobox store={store}>
+          <Combobox.Trigger kind="button"><Button onPress={store.open}>Pick</Button></Combobox.Trigger>
+          <Combobox.Panel shown={false}><Text>None</Text></Combobox.Panel>
+        </Combobox>
+      );
+    }));
+    t.press('Pick');
+    const opened = told.splice(0);
+    assert.ok(opened.length > 0 && opened.every(Boolean), 'open on each renderer');
+    t.press('Pick');
+    assert.deepEqual(told, []);
+    t.dispose();
+  });
+
   it('a field left while open with nothing to show is closed: what arrives later opens nothing', () => {
     /** @type {Record<string, any[]>} */
     const datas = { pick: [], city: [], tags: [] };

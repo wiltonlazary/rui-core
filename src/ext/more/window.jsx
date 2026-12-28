@@ -6,7 +6,7 @@ import { View, Label, Action, Shape, Show, read, $active, $untrack } from 'ren-c
 import { $ui } from '../../theme/theme.jsx';
 import { styled, pressLook } from '../../theme/style.js';
 import { pageColors, radiusOf, shadowOf } from '../../theme/resolve.js';
-import { Close, $controlled, keyOf, partOf, handled } from '../../core/overlays/shared.jsx';
+import { Close, $controlled, keyOf, partOf, handled, keep, isKept } from '../../core/overlays/shared.jsx';
 import { LAYERS } from '../../theme/layers.js';
 import { dragger, clamp, $stack } from './shared.js';
 import { DECOR, named } from '../../theme/meaning.js';
@@ -100,8 +100,6 @@ export function Window(props) {
     },
     onEnd: s => s.began && props.onResize?.('end'),
   });
-  /** Keeps a press on a title bar button from starting a drag. @param {any} e */
-  const stop = e => e?.stopPropagation?.();
   const style = styled(props, (theme, scheme) => {
     const page = pageColors(theme, scheme);
     const p = pos.get();
@@ -180,7 +178,7 @@ export function Window(props) {
       <View
         style={bar}
         onPointerDown={(/** @type {any} */ e) => {
-          if (read(props.draggable) === false) return;
+          if (read(props.draggable) === false || isKept(e)) return;
           move.down(e, { from: { ...$untrack(R, pos.get) } });
         }}
         onPointerMove={move.move}
@@ -194,7 +192,8 @@ export function Window(props) {
         </View>
         {read(props.collapsible) === false ? null : (
           <Action
-            onPointerDown={stop}
+            // Its press starts no drag.
+            onPointerDown={keep}
             label={() => (collapsed.get() ? labelsIn().restore : labelsIn().minimize)}
             onPress={() => collapsed.set(!$untrack(R, collapsed.get))}
             style={styled({}, (theme, scheme) => ({ width: theme.sizes.icon.md, height: theme.sizes.icon.md, minHeight: theme.sizes.icon.md, padding: 0, border: 0, radius: theme.radius.sm, background: 'transparent', align: 'center', justify: 'center', ...pressLook(theme), hover: { background: pageColors(theme, scheme).hover } }))}
@@ -205,7 +204,7 @@ export function Window(props) {
         {() => {
           const closable = partOf(read(props.closable), true);
           return closable === null ? null : (
-            <View onPointerDown={stop} style={{ shrink: 0 }}>
+            <View onPointerDown={keep} style={{ shrink: 0 }}>
               <Close size="md" label={closable.label ?? (() => labelsIn().closeWindow)} onPress={close} />
             </View>
           );

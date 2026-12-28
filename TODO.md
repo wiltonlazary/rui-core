@@ -1,12 +1,5 @@
 # TODO
 
-- **A panel that is mounted before it opens lies under its backdrop.** The
-  backdrop of a Popover, Menu or Select is built each time it opens, after
-  a panel already in the overlay layer and at the same `zIndex`: a press on
-  the panel then closes it. So a `persistent` one takes no press at all,
-  and one opened again while it is still closing takes none until it closes.
-  The backdrop should be built with the panel and let presses through while
-  closed (`Panel` in `src/core/overlays/popover.jsx`).
 - **A panel as wide as the page sticks out of it.** Longer than the viewport
   less its clearance on both sides, a panel keeps the clearance at its start
   and goes past the far edge, so the page scrolls sideways while it is open.
@@ -42,14 +35,43 @@
   (the scroller of a tall Modal) and in `src/core/combobox/tags.jsx` (the
   button that closes the options) is CSS, which the canvases ignore; the
   portable name is `self`.
-- **In worker mode a press in an open panel only closes it.** A
-  worker's node cannot be measured, so a Popover, Menu, Select or DateSelect
-  lies in its trigger; its backdrop still goes to the portal layer, over it,
-  and takes the press on an option, an item or a day (`Panel` in
-  `src/core/overlays/popover.jsx`). With `portal={false}` the press is heard
-  and closes it too: a worker gives each handler an event of its own, so
-  `store.inside` never matches.
-- **In worker mode a Modal or Drawer closes by its Close button only.**
-  A worker's event has no `currentTarget`, so `onBackdrop` takes each press
-  for one in the dialog, and the focus does not move into it, so its layer
-  hears no Escape (`$dialog` in `src/core/overlays/modal.jsx`).
+- **A sheet opened last may lie under what was there.** The layers go by
+  kind (`src/theme/layers.js`), not by what opened what: a Modal opened from
+  the second of two stacked ones (`$modals().ask()`, a Launcher) lies under
+  that one, whose place in the stack raises it (`seat` in
+  `src/core/overlays/modal-stack.jsx`); one opened from a Popover's panel
+  lies under the panel, and the first press only closes the popover; a
+  Window (portaled, or in place on the DOM) lies over every Modal, Drawer
+  and Launcher (`src/ext/more/window.jsx`). In a Modal.Stack whose order a
+  raise changed, a lower member shows over the top one while it closes.
+- **A persistent Popover opened from another panel lies under it.** Its
+  place in the portal layer is the one it was built at, before that panel
+  and its backdrop, so the first press closes the other panel (`Panel` in
+  `src/core/overlays/popover.jsx`). Moving it would lose the scroll it keeps:
+  while open, its layer should rise over the panels already open.
+- **A submenu gone back to at once opens under its neighbor.** Two branches
+  stay open together for the close delay; the one opened last lies on top,
+  and the pointer on its way into the other's panel lands on its items
+  (`MenuBranch` in `src/core/overlays/menu.jsx`). Entering a branch should
+  close its open siblings.
+- **A narrow Shell's nav is seen through.** It has the `zIndex` of a
+  Table's sticky header and of a Dot's mark, which come after it in the
+  view: those in Shell.Main show over it and take the presses there
+  (`src/core/layout/shell.jsx`).
+- **In worker mode what needs a node's box, focus or pointer capture falls
+  short.** ren-core would have to carry them (its `Handle` and `Input`):
+  - a press on a Slider or a RangeSlider sets its minimum (`ratioAt` in
+    `src/core/inputs/slider.jsx`), and one on an AngleSlider, a HueSlider, a
+    ColorPicker or a Rating sets nothing;
+  - a drag (`$move`, Panes) is lost once the pointer leaves what it began
+    on, and a Sortable's items move by the keys only;
+  - a ContextMenu opens as far from the pointer as its region is from the
+    page's corner, and tells that point; `longPress="touch"` never opens it;
+  - code moves no focus: the arrow keys reach no item in a menu, a tab list,
+    a tree or a calendar, a press on a field beside its text leaves it
+    without the focus (one open with nothing to show closes), and a Modal or
+    a Drawer takes no focus as it opens, so Escape closes it only once
+    something in it was pressed;
+  - Enter or Space on the Button of a `Combobox.Trigger kind="button"` acts
+    twice: as the trigger's key and as the button's press;
+  - a panel opened in a Modal is cut where the Modal's content ends.

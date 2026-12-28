@@ -14,7 +14,7 @@ import { $ui } from '../../theme/theme.jsx';
 import { pageColors, radiusOf, shadowOf, spacing, colorOf } from '../../theme/resolve.js';
 import { alpha } from '../../theme/colors.js';
 import { LAYERS } from '../../theme/layers.js';
-import { Layer, $controlled, $presence, timingOf, motionOf, moved, Close, focus, focusStill, STILL, keyOf, activeOf, partOf, dismissOf, shadeColor, shadeOpacity, handled } from './shared.jsx';
+import { Layer, $controlled, $presence, timingOf, motionOf, moved, Close, focus, focusStill, STILL, keyOf, activeOf, partOf, dismissOf, shadeColor, shadeOpacity, handled, remote, inWorker, isUncovered } from './shared.jsx';
 import { DECOR } from '../../theme/meaning.js';
 import { ModalStack, StackContext, seat } from './modal-stack.jsx';
 import { tables } from '../../own.js';
@@ -196,11 +196,21 @@ function $dialog(props, kind) {
   // a touch the browser takes for a scroll (pointercancel) closes nothing.
   // The backdrop's parts nest (the layer, the box around the content): the press that armed one bubbles through the
   // others, which leave it armed; a press that began anywhere else (in the dialog) disarms it.
+  // A worker's event says neither what pointed nor its target: the content marks its own (`hears`), what else a frame
+  // holds arms nothing (`onFrame`), and a main press on the backdrop closes the dialog once it is over. A panel open
+  // over the dialog with no backdrop takes it first.
   /** @type {unknown} */
   let armed = null;
+  /** The last event of a press in the content. @type {unknown} */
+  let inside = null;
+  const hear = (/** @type {any} */ e) => void (inside = e);
   const onBackdrop = {
     onPointerDown: (/** @type {any} */ e) => {
       if (e == null) return;
+      if (remote(e)) {
+        if (e !== armed) armed = (e.button ?? 0) !== 0 || e === inside || isUncovered(R) ? null : e;
+        return;
+      }
       if (e.target !== e.currentTarget || !dismiss().outside) {
         if (e.target !== armed) armed = null;
         return;
@@ -215,7 +225,7 @@ function $dialog(props, kind) {
     },
     onPointerCancel: () => void (armed = null),
     onPress: (/** @type {any} */ e) => {
-      if (armed === null || e == null || e.target !== e.currentTarget || e.target !== armed) return;
+      if (armed === null || e == null || (remote(e) ? e === inside : e.target !== e.currentTarget || e.target !== armed)) return;
       armed = null;
       if (dismiss().outside) close();
     },
@@ -226,6 +236,16 @@ function $dialog(props, kind) {
     close,
     onKey,
     onBackdrop,
+    /** The layer around all a frame holds. */
+    onFrame: {
+      ...onBackdrop,
+      onPointerDown: (/** @type {any} */ e) => {
+        if (!remote(e)) onBackdrop.onPointerDown(e);
+        else if (e !== armed) armed = null;
+      },
+    },
+    /** What the content hears in a worker, to mark it. */
+    hears: inWorker() ? { onPointerDown: hear, onPress: hear } : null,
     /** Tab stays inside while it traps the focus. */
     trap: () => read(props.trap) !== false,
     motion,
@@ -297,7 +317,7 @@ function Frame(given, kind) {
           <>
             {/* Before the layer: it is heard first, so what opens inside with it (a Popover) reads its way at once. */}
             {ctx.flow.probe(AWAY)}
-            <Layer layer={d.layer} dir={ctx.flow.dir} portal={props.portal} onKey={d.onKey} {...d.onBackdrop}>
+            <Layer layer={d.layer} dir={ctx.flow.dir} portal={props.portal} onKey={d.onKey} {...d.onFrame}>
               {given.children}
             </Layer>
           </>
@@ -408,7 +428,7 @@ export function ModalContent(props) {
       <>
         {own.probe()}
         <View style={edge} {...d.onBackdrop}>
-          <View ref={d.enter} trap={d.trap} {...dialog} style={panel}>
+          <View ref={d.enter} trap={d.trap} {...dialog} {...d.hears} style={panel}>
             {props.children}
             {holder()}
           </View>
@@ -464,7 +484,7 @@ export function ModalContent(props) {
   });
   const placed = (
     <View style={inner} {...d.onBackdrop}>
-      <View ref={d.enter} trap={d.trap} {...dialog} style={content}>
+      <View ref={d.enter} trap={d.trap} {...dialog} {...d.hears} style={content}>
         {props.children}
         {holder()}
       </View>
@@ -673,6 +693,7 @@ Drawer.Stack = ModalStack;
  * @param {Record<string, any>} props
  */
 export function Dialog(props) {
+  const R = $active();
   const state = $controlled(props, 'open', 'defaultOpen', false, value => props.onOpenChange?.(value));
   const isOpen = () => state.get() === true;
   const close = () => state.set(false);
@@ -733,7 +754,7 @@ export function Dialog(props) {
       {() =>
         portal() ? (
           <>
-            {() => (dismiss().outside && isOpen() ? <Layer layer={() => read(props.layer) ?? LAYERS.sheet} onPointerDown={close} /> : null)}
+            <Layer when={() => dismiss().outside && isOpen()} layer={() => read(props.layer) ?? LAYERS.sheet} onPointerDown={() => void (isUncovered(R) || close())} />
             <Over flow={flow}>{content}</Over>
           </>
         ) : (

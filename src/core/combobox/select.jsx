@@ -6,7 +6,7 @@ import { View, Label, Action, Edit, read, $active, $signal, $memo, $read, $write
 import { styled, pressLook } from '../../theme/style.js';
 import { $ui } from '../../theme/theme.jsx';
 import { pageColors, sized } from '../../theme/resolve.js';
-import { $controlled } from '../overlays/shared.jsx';
+import { $controlled, keep, isKept, note, isAnswered } from '../overlays/shared.jsx';
 import { $combobox } from './store.js';
 import { Combobox, ComboboxTrigger, ComboboxPanel, ComboboxFilter, OptionsList, $comboboxContext, $boxed, $unseen } from './combobox.jsx';
 import { FieldBox, Outer, Opener, Clear, editStyle, sizeOf, $focused, comboOf, showing, boxPress, editPress } from './field.jsx';
@@ -165,9 +165,9 @@ export function Select(props) {
       label={() => read(props['aria-label']) ?? labelOf(value.get()) ?? read(props.placeholder) ?? ''}
       {...comboOf(props, said)}
       // A press closes the options it sees: open with nothing to show, the field stays open for what arrives.
-      onPress={() => !locked() && (said.isOpen() ? store.close() : store.open())}
+      onPress={() => !isAnswered(store) && !locked() && (said.isOpen() ? store.close() : store.open())}
       // its pointerdown is its own: the box's opens the panel, whose backdrop would take the press it toggles with
-      onPointerDown={(/** @type {any} */ e) => e.stopPropagation()}
+      onPointerDown={keep}
       onFocus={focused.onFocus}
       onBlur={focused.onBlur}
       style={() => ({ grow: 1, shrink: 1, width: 0, minWidth: 0, height: '100%', minHeight: 0, padding: 0, border: 0, ring: false, background: 'transparent', justify: 'start', align: 'center', direction: 'row', textAlign: 'start', ...pressLook(ui.theme(), locked()) })}
@@ -394,7 +394,8 @@ function PickerTrigger(props) {
       style={{ self: 'start', align: 'start' }}
       onPointerDown={(/** @type {any} */ e) => {
         tapped = false;
-        if (e === c.pop.inside) return;
+        note(c.pop, e);
+        if (e === c.pop.inside || isKept(e)) return;
         down = (e?.button ?? 0) === 0;
         c.store.setTrigger(e?.target ?? null);
       }}

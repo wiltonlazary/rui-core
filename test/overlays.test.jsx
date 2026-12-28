@@ -9,9 +9,9 @@ import { $active, View, Action, Edit, Scroll, Show, Root } from 'ren-core';
 import {
   Rui, Clock, manualClock, Button, Pressable, Text, Box, BASE_THEME, MOTION as BASE_MOTION,
   Backdrop, Busy, Modal, Drawer, Dialog, Popover, HoverCard, Tooltip, Menu,
-  Pin, ActionBar, Glider, Floater, Select,
+  Pin, ActionBar, Glider, Floater, Select, Combobox, $combobox,
 } from 'rui-core';
-import { both, onDom } from './harness.jsx';
+import { both, onDom, onSkia } from './harness.jsx';
 import { pair, states, css, styledBy, painted, lend, fixedOf, tinted, round, app, layer, viewport, menuWalk } from './overlay-harness.jsx';
 
 describe('Backdrop and Busy', () => {
@@ -1322,6 +1322,150 @@ describe('Popover against the viewport', () => {
       dispose();
     }
   });
+});
+
+/**
+ * Whether a cover that takes the pointer lies over a node on the DOM: a box
+ * over the whole layer, at the panels' own `zIndex`, after the node's.
+ * @param {any} d @param {any} node
+ */
+const covered = (d, node) => {
+  const boxes = [...node.ownerDocument.body.children];
+  const at = boxes.findIndex(n => n.contains(node));
+  return d.nodes('View').some((/** @type {any} */ n) => {
+    const c = css(n);
+    return boxes.indexOf(n) > at && c.top === '0px' && c.bottom === '0px' && c.left === '0px' && c.right === '0px' && c['pointer-events'] !== 'none';
+  });
+};
+
+describe('a panel in place before it opens', () => {
+  /** Each toggled by a button that says so, holding a press that reads Inside. @type {Record<string, (hit: () => void, props: Record<string, any>) => any>} */
+  const OPENED = {
+    Popover: (hit, props) => <Popover {...props}><Popover.Trigger><Button>Toggle</Button></Popover.Trigger><Popover.Panel><Button onPress={hit}>Inside</Button></Popover.Panel></Popover>,
+    Menu: (hit, props) => <Menu {...props} sticky><Menu.Trigger><Button>Toggle</Button></Menu.Trigger><Menu.Panel><Menu.Item onPress={hit}>Inside</Menu.Item></Menu.Panel></Menu>,
+    'a Menu of the pointer too': (hit, props) => <Menu {...props} sticky openOn="press"><Menu.Trigger><Button>Toggle</Button></Menu.Trigger><Menu.Panel><Menu.Item onPress={hit}>Inside</Menu.Item></Menu.Panel></Menu>,
+    Select: hit => <Select data={['Inside']} placeholder="Toggle" multiple={false} onChange={hit} />,
+    Dialog: hit => {
+      const open = $signal($active(), false);
+      return (
+        <>
+          <Button onPress={() => $write(open, !$read(open))}>Toggle</Button>
+          <Dialog open={open} onOpenChange={(/** @type {boolean} */ v) => $write(open, v)} dismiss={{ outside: true }} at={{ top: 200, left: 40 }}>
+            <Button onPress={hit}>Inside</Button>
+          </Dialog>
+        </>
+      );
+    },
+  };
+
+  /** Presses outside the panel: on Skia a point away from it, on the DOM the backdrop. @param {any} s */
+  const besideSkia = s => s.at(470, 350);
+  /** @param {any} d */
+  const besideDom = d => d.tap(d.nodes('View').find((/** @type {any} */ n) => css(n).top === '0px' && css(n).bottom === '0px' && css(n)['pointer-events'] !== 'none' && n.parentElement === n.ownerDocument.body));
+
+  for (const [what, view] of Object.entries(OPENED))
+    it(`${what}, opened again on its way out, takes the presses on it, and closes by one outside`, () => {
+      const clock = manualClock();
+      let hits = 0;
+      const { d, s, flush, dispose } = pair(app(clock, () => view(() => void hits++, {})));
+      const steps = (/** @type {number} */ ms) => (clock.advance(ms), flush());
+      // The canvas: pressed where a user presses, whatever lies on top there.
+      s.press('Toggle');
+      steps(300);
+      assert.ok(s.text().includes('Inside'), 'open');
+      besideSkia(s);
+      steps(20);
+      assert.ok(s.text().includes('Inside'), 'on its way out');
+      s.press('Toggle');
+      steps(300);
+      s.press('Inside');
+      assert.equal(hits, 1, 'Skia: the press reaches it');
+      // The DOM: nothing that takes the pointer lies over it.
+      d.press('Toggle');
+      steps(300);
+      besideDom(d);
+      steps(20);
+      assert.ok(d.text().includes('Inside'), 'the DOM: on its way out');
+      assert.equal(covered(d, d.find('Inside')), false, 'the DOM: nothing covers it on its way out');
+      d.press('Toggle');
+      steps(300);
+      assert.equal(covered(d, d.find('Inside')), false, 'the DOM: its backdrop lies under it');
+      d.press('Inside');
+      assert.equal(hits, 2, 'the DOM: the press reaches it');
+      dispose();
+    });
+
+  for (const what of ['Popover', 'Menu'])
+    it(`${what}, kept built while it is closed (persistent), takes the presses on it at each opening`, () => {
+      const clock = manualClock();
+      let hits = 0;
+      const { d, s, flush, dispose } = pair(app(clock, () => OPENED[what](() => void hits++, { persistent: true, dismiss: { outside: true } })));
+      const steps = () => (clock.advance(300), flush());
+      for (const time of ['first', 'second']) {
+        s.press('Toggle');
+        d.press('Toggle');
+        steps();
+        assert.equal(covered(d, d.find('Inside')), false, `the DOM: nothing covers it, the ${time} time`);
+        s.press('Inside');
+        assert.equal(hits, time === 'first' ? 1 : 2, `Skia: the press reaches it, the ${time} time`);
+        besideSkia(s);
+        besideDom(d);
+        steps();
+        assert.ok(!s.text().includes('Inside') && !d.text().includes('Inside'), 'closed');
+      }
+      dispose();
+    });
+
+  /** One overlay in another, each with a press that says where it is. @type {Record<string, (press: (text: string) => any, props: (which: 'outer' | 'inner') => Record<string, any>) => any>} */
+  const NESTED = {
+    'a Modal in a Modal': (press, props) => <Modal title="Outer" size="lg" {...props('outer')}><View style={{ height: 300 }}>{press('In the outer')}</View><Modal title="Inner" at="center" size="xs" {...props('inner')}>{press('In the inner')}</Modal></Modal>,
+    'a Modal in a Drawer': (press, props) => <Drawer title="Outer" {...props('outer')}>{press('In the outer')}<Modal title="Inner" at="center" size="xs" {...props('inner')}>{press('In the inner')}</Modal></Drawer>,
+    'a Popover in a Popover': (press, props) => (
+      <Popover at="bottom-start" {...props('outer')}>
+        <Popover.Trigger><Text>First</Text></Popover.Trigger>
+        <Popover.Panel>
+          <Popover at="bottom-start" {...props('inner')}>
+            <Popover.Trigger><Text>Second</Text></Popover.Trigger>
+            <Popover.Panel>{press('In the inner')}</Popover.Panel>
+          </Popover>
+          <View style={{ height: 120 }}>{press('In the outer')}</View>
+        </Popover.Panel>
+      </Popover>
+    ),
+  };
+
+  for (const [what, view] of Object.entries(NESTED))
+    for (const how of ['open from the start', 'the outer one opened later', ...(what.includes('Popover') ? ['kept built, opened in turn'] : [])])
+      it(`${what}, ${how}: the inner one lies over the outer one`, () => {
+        const clock = manualClock();
+        const outer = states();
+        const inner = states();
+        /** @type {string[]} */
+        const heard = [];
+        const { d, s, flush, dispose } = pair(app(clock, () => {
+          const own = { outer: outer.add($signal($active(), how === 'open from the start')), inner: inner.add($signal($active(), how !== 'kept built, opened in turn')) };
+          return view(text => <Button onPress={() => void heard.push(text)}>{text}</Button>, which => ({
+            open: own[which],
+            onOpenChange: (/** @type {boolean} */ v) => ($write(own[which], v), heard.push(`${which} ${v ? 'opens' : 'closes'}`)),
+            ...(how === 'kept built, opened in turn' && { persistent: true }),
+          }));
+        }), { width: 600, height: 500 });
+        const all = (/** @type {any} */ st) => {
+          for (const x of st.list) $write(x, true);
+          flush();
+          clock.advance(300);
+          flush();
+        };
+        all(outer);
+        all(inner);
+        s.press('In the inner');
+        assert.deepEqual(heard, ['In the inner'], 'Skia: the press reaches the inner one');
+        const boxes = [...d.find('In the inner').ownerDocument.body.children];
+        const at = (/** @type {string} */ text) => boxes.findIndex(n => n.contains(d.find(text)));
+        assert.ok(at('In the inner') > at('In the outer'), 'the DOM: after the outer one, at the same layer');
+        assert.equal(covered(d, d.find('In the inner')), false, 'the DOM: no backdrop covers it');
+        dispose();
+      });
 });
 
 /**
@@ -2947,6 +3091,25 @@ describe('Glider inside a bordered box', () => {
       const f = s.box(s.find('First'));
       assert.deepEqual([Math.round(g.x), Math.round(g.y), Math.round(g.width)], [Math.round(f.x), Math.round(f.y), Math.round(f.width)], `border ${border}`);
       dispose();
+    }
+  });
+});
+
+describe('the empty part of what opens a panel', () => {
+  it('takes no press on a canvas, so a touch there still scrolls the page', () => {
+    for (const [what, view, y] of /** @type {[string, () => any, number][]} */ ([
+      ['the row of a function child', () => <Popover><Popover.Trigger>{(/** @type {any} */ props) => <Button style={{ self: 'start' }} {...props}>Go</Button>}</Popover.Trigger><Popover.Panel><Text>Shown</Text></Popover.Panel></Popover>, 15],
+      ['beside a trigger in its wrapper', () => <Combobox.Trigger><Button style={{ self: 'start' }}>Go</Button></Combobox.Trigger>, 15],
+    ])) {
+      const ui = onSkia(() => <Rui>{what.startsWith('beside') ? <Combobox store={$combobox()}>{view}</Combobox> : view}</Rui>);
+      $flush(ui.root);
+      ui.skia.present();
+      assert.equal(ui.skia.press(10, y), true, `${what}: the button`);
+      ui.skia.release(10, y);
+      ui.skia.key('Escape');
+      ui.skia.present();
+      assert.equal(ui.skia.press(400, y), false, what);
+      ui.dispose();
     }
   });
 });

@@ -661,6 +661,17 @@ focus: a ScrollBox at -1 is a skip link's target, focused by its ref's
   the panels' `left` and `right` sides, the motions' `start` (the left) and
   `end` (the right) and the insets you give stay physical, and code reads
   left to right.
+- In worker mode a panel against its trigger (a Popover's, a Menu's, a
+  field's options) lies in the trigger, not in the portal layer: no node can
+  be measured there. It has no backdrop: with `dismiss.outside` a press
+  elsewhere closes it (of several open, the last opened) and goes on to what
+  it is on, unless `portal` is false or hovering opens it. That is a press
+  the root hears (ren-core's `$presses`): not one a handler of yours stops,
+  one on the page outside the root's element, or one on the bare scene of
+  three.js. A button outside its Popover.Trigger that toggles a panel would
+  close it and open it again in one press: make it the trigger, or give
+  `dismiss={{ outside: false }}`. A Modal and a Drawer keep their backdrop,
+  which closes them.
 - Hooks are rrx-core operations (`$open`, …).
 
 ## Tests

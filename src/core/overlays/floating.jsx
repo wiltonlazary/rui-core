@@ -8,7 +8,7 @@ import { $ui } from '../../theme/theme.jsx';
 import { styled } from '../../theme/style.js';
 import { pageColors, radiusOf, shadowOf, spacing } from '../../theme/resolve.js';
 import { LAYERS } from '../../theme/layers.js';
-import { $controlled, $presence, timingOf, motionOf, moved, rectOf, roomOf, measurable, Close, keyOf, dismissOf, handled } from './shared.jsx';
+import { $controlled, $presence, timingOf, motionOf, moved, rectOf, roomOf, measurable, Close, keyOf, dismissOf, handled, keep, isKept } from './shared.jsx';
 import { $tween, $nextFrame } from '../misc/tween.js';
 import { DECOR } from '../../theme/meaning.js';
 import { handOn } from '../ref.js';
@@ -255,7 +255,7 @@ export function Floater(props) {
   // A Handle inside (it says so as it is made, after the window's style): the window's body then neither drags nor keeps a touch.
   const handled = $signal(R, false);
   const down = (/** @type {any} */ e, /** @type {boolean} */ handle) => {
-    if (read(props.draggable) === false || (!handle && $untrack(R, () => $read(handled))) || drag !== null) return;
+    if (read(props.draggable) === false || (!handle && $untrack(R, () => $read(handled))) || drag !== null || isKept(e)) return;
     const p = $untrack(R, at);
     drag = { ...pointAt(e), top: p.top, left: p.left };
     capture(e);
@@ -312,7 +312,7 @@ export function Floater(props) {
     down(e) {
       sizing = { ...pointAt(e), ...current() };
       capture(e);
-      e?.stopPropagation?.();
+      keep(e);
       props.onResize?.('start');
     },
     /** @param {any} e */
