@@ -2904,6 +2904,23 @@ describe('Tooltip.Follow sits beside the pointer', () => {
       dispose();
     }
   });
+
+  it('in a layer without a size, as that of a widget whose host is fixed around a Pin (DOM)', () => {
+    for (const [at, left, top] of /** @type {[string | undefined, string, string][]} */ ([[undefined, '-42px', '-12px'], ['bottom-start', '-42px', '-12px'], ['top', '-42px', '-36px'], ['left', '-54px', '-24px']])) {
+      const { d, dom, flush, dispose } = pair(app(manualClock(), () => <Tooltip.Follow label="Here" at={at}><Text>Area</Text></Tooltip.Follow>));
+      const corner = { x: 620, y: 593, left: 620, top: 593, right: 620, bottom: 593, width: 0, height: 0 };
+      dom.window.HTMLElement.prototype.getBoundingClientRect = () => corner;
+      const enter = () => d.find('Area').parentElement.dispatchEvent(new dom.window.PointerEvent('pointermove', { bubbles: true, clientX: 578, clientY: 569 }));
+      // Entered, then moved, as a browser tells one move of the pointer: the layer stands by the second.
+      enter();
+      flush();
+      enter();
+      flush();
+      const tip = css(styledBy(d.find('Here'), 'top'));
+      assert.deepEqual([tip.left, tip.top, tip.right || ''], [left, top, ''], `${at ?? 'bottom-end'}: from the layer's corner to the pointer`);
+      dispose();
+    }
+  });
 });
 
 describe('Glider inside a bordered box', () => {

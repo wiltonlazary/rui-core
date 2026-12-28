@@ -613,7 +613,7 @@ export function TooltipFollow(props) {
   const flow = $flow();
   const measure = () => {
     const box = rectOf(layer);
-    if (box !== null && box.width > 0) $write(room, box);
+    if (box !== null) $write(room, box);
   };
   const move = (/** @type {any} */ e) => {
     if (read(props.disabled)) return;
@@ -640,8 +640,8 @@ export function TooltipFollow(props) {
     const x = p.x - (box?.x ?? 0) + (beside ? reach * off : 0);
     const y = p.y - (box?.y ?? 0) + (side === 'top' ? -off : side === 'bottom' ? off : 0);
     // A label that wraps is as wide as the room from the edge it is placed by: its right one where it reaches
-    // left (once the layer is measured; moved there by its own size before), the start of the row where it is centered.
-    const byRight = box !== null && (reach < 0 || (reach === 0 && rtl));
+    // left (once the layer is measured, and has a width; else moved there by its own size), the start of the row where it is centered.
+    const byRight = box !== null && box.width > 0 && (reach < 0 || (reach === 0 && rtl));
     const back = reach === 0 ? 50 : reach < 0 && !byRight ? 100 : 0;
     const up = side === 'top' ? '-100%' : side === 'bottom' || align === 'end' ? '0%' : align === 'center' ? '-50%' : '-100%';
     return {
