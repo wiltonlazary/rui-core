@@ -10,7 +10,7 @@ import { Menu, $menu } from './menu.jsx';
 import { Layer, focusStill, keyOf, handled } from './shared.jsx';
 import { boxOf, $nextFrame } from '../misc/tween.js';
 import { LAYERS } from '../../theme/layers.js';
-import { $flow } from '../flow.jsx';
+import { AWAY, $flow } from '../flow.jsx';
 
 /**
  * A menu at a point: `open` (a value or an accessor), `onClose()` (Escape,
@@ -49,7 +49,7 @@ function Opened(props) {
   };
   return (
     <>
-      {flow.probe()}
+      {flow.probe(AWAY)}
       <Layer layer={LAYERS.float} dir={flow.dir} style={{ pointerEvents: 'none' }} ref={(/** @type {any} */ n) => $write(layer, n)}>
         <Menu at="bottom-start" offset={2} refocus={false} open={open} onOpenChange={(/** @type {boolean} */ v) => (v ? undefined : props.onClose?.())}>
           <Menu.Trigger style={place}>

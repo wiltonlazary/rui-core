@@ -2,10 +2,11 @@
 // the outer edge and the lines between its children and carries the
 // corners; a child in it draws neither border nor radius.
 
-import { View, For, read, $context, $lookup, $parts } from 'ren-core';
+import { View, For, read, $read, $context, $lookup, $parts } from 'ren-core';
 import { styled } from '../../theme/style.js';
 import { pageColors, radiusOf, sized } from '../../theme/resolve.js';
 import { pass } from '../layout/layout.jsx';
+import { shows } from '../shown.js';
 
 /** Whether a part is a direct child of a joined group. */
 const InGroup = $context(false);
@@ -66,5 +67,6 @@ export function JoinedGroup(props) {
  * @param {{ line: () => Record<string, any>, children?: any }} props
  */
 function Joined(props) {
-  return <For each={$parts(props.children)}>{(part, i) => [() => (i() > 0 ? <View style={props.line} /> : null), part]}</For>;
+  const parts = $parts(props.children);
+  return <For each={parts}>{part => [() => (shows(part()) && part() !== $read(parts).find(shows) ? <View style={props.line} /> : null), part]}</For>;
 }

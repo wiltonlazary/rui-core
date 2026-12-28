@@ -5,6 +5,7 @@ import { View, For, read, $parts } from 'ren-core';
 import { styled } from '../../theme/style.js';
 import { flexWord, spacing, radiusOf, shadowOf, pageColors, sized } from '../../theme/resolve.js';
 import { $breakpoints } from '../../theme/breakpoints.js';
+import { placed } from '../shown.js';
 
 /**
  * The events and references a View takes, its place in the focus
@@ -109,7 +110,7 @@ export function Row(props) {
 
 /** Each child as rendered in an equal share of the row. @param {{ children?: any }} props */
 function Shares(props) {
-  return <For each={$parts(props.children)}>{part => <View style={{ grow: 1, width: 0, minWidth: 0 }}>{part}</View>}</For>;
+  return <For each={$parts(props.children)}>{part => (placed(part) ? <View style={{ grow: 1, width: 0, minWidth: 0 }}>{part}</View> : part)}</For>;
 }
 
 /**

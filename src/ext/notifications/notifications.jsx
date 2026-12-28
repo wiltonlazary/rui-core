@@ -21,7 +21,7 @@ import { labelsIn } from '../../theme/labels.js';
 import { $ui } from '../../theme/theme.jsx';
 import { $breakpoints, breakpointOf } from '../../theme/breakpoints.js';
 import { $claimRoom } from '../../core/overlays/notice-room.js';
-import { $flow } from '../../core/flow.jsx';
+import { AWAY, $flow } from '../../core/flow.jsx';
 
 /** @typedef {import('./store.js').NotificationsStore} NotificationsStore */
 /** @typedef {import('./store.js').NotificationData} NotificationData */
@@ -152,7 +152,7 @@ export function Notifications(props) {
     <NotificationsContext value={store}>
       {flow === null ? <View style={{ position: 'absolute', inset: 0 }}>{layer}</View> : <Portal>{layer}</Portal>}
       {props.children}
-      {flow?.probe()}
+      {flow?.probe(AWAY)}
     </NotificationsContext>
   );
 }

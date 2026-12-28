@@ -17,6 +17,7 @@ import { textual } from '../feedback/feedback.jsx';
 import { $navValue } from './state.js';
 import { DECOR, state } from '../../theme/meaning.js';
 import { Edge, Indent, Lead } from '../flow.jsx';
+import { placed, shows } from '../shown.js';
 import { safeHref, safeOrNone } from '../../href.js';
 import { labelsIn } from '../../theme/labels.js';
 
@@ -134,12 +135,16 @@ export function Breadcrumbs(props) {
     <View role="navigation" aria-label={() => labelsIn().breadcrumbs} {...pass(props)} style={style}>
       <View role="list" style={row}>
         <For each={items}>
-          {(item, i) => [
-            () => (i() > 0 ? between() : null),
-            <View role="listitem" aria-current={() => (i() === $read(items).length - 1 ? 'page' : undefined)} style={ITEM}>
-              {item}
-            </View>,
-          ]}
+          {item =>
+            placed(item)
+              ? [
+                  () => (item() !== $read(items).find(shows) ? between() : null),
+                  <View role="listitem" aria-current={() => (item() === $read(items).findLast(shows) ? 'page' : undefined)} style={ITEM}>
+                    {item}
+                  </View>,
+                ]
+              : item
+          }
         </For>
       </View>
     </View>

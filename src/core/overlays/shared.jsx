@@ -24,7 +24,7 @@ import { transitionStyle, presetOf } from '../misc/collapse.jsx';
 import { $tween } from '../misc/tween.js';
 import { collide } from './collide.js';
 import { labelsIn } from '../../theme/labels.js';
-import { $flow } from '../flow.jsx';
+import { AWAY, $flow } from '../flow.jsx';
 
 // ---------------------------------------------------------------------------
 // State
@@ -439,12 +439,12 @@ export function Placed(props) {
     return (
       <Portal into={node}>
         <View style={() => ({ position: 'absolute', inset: 0, zIndex: props.layer(), pointerEvents: 'none' })}>{content}</View>
-        {can ? flow.probe() : null}
+        {can ? flow.probe(AWAY) : null}
       </Portal>
     );
   return (
     <>
-      <Portal into={node}>{flow.probe()}</Portal>
+      <Portal into={node}>{flow.probe(AWAY)}</Portal>
       <Portal>
         <View ref={(/** @type {any} */ n) => (layer = n)} style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} onResize={follow} />
         <View
@@ -467,7 +467,7 @@ export function Placed(props) {
 /**
  * An arrow on a panel's `side` facing its trigger: a triangle of the
  * panel's background with its border on the two outer edges; `at` (px
- * from the panel's start along that side) places it, else `align`
+ * from the panel's left, or its top) places it, else `align`
  * (`offset` from the aligned edge, or centered).
  * @param {{ side: Side, align: Align, size: number, offset: number, background: string, border: string | null, at?: number | null }} a
  */

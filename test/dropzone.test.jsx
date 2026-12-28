@@ -396,7 +396,7 @@ describe('Dropzone.Screen', () => {
       assert.equal(allText(dom), 'Page Drop anywhere');
       assert.equal(skia.text(), 'Page Drop anywhere');
       // The drop: on the DOM on the cover's zone, on Skia anywhere on the canvas.
-      const cover = [...dom.document.body.querySelectorAll('[data-ren="View"]')].find(n => /position: fixed/.test(n.getAttribute('style') ?? ''));
+      const cover = [...dom.document.body.querySelectorAll('[data-ren="View"]')].find(n => /position: fixed/.test(n.getAttribute('style') ?? '') && n.textContent === 'Drop anywhere');
       assert.ok(cover !== undefined, 'fixed over the viewport');
       assert.match(cover.getAttribute('style'), /width: 100%; height: 100%/);
       const ground = alpha(pageColors(BASE_THEME, 'light').body, BASE_THEME.opacity.muted);

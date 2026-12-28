@@ -19,7 +19,7 @@ import { DECOR } from '../../theme/meaning.js';
 import { ModalStack, StackContext, seat } from './modal-stack.jsx';
 import { tables } from '../../own.js';
 import { PROBES } from '../shown.js';
-import { $flow, Over } from '../flow.jsx';
+import { AWAY, $flow, Over } from '../flow.jsx';
 import { ScrollBox } from '../misc/misc.jsx';
 import { labelsIn } from '../../theme/labels.js';
 import { $noticeRoom } from './notice-room.js';
@@ -296,7 +296,7 @@ function Frame(given, kind) {
         {() => (
           <>
             {/* Before the layer: it is heard first, so what opens inside with it (a Popover) reads its way at once. */}
-            {ctx.flow.probe()}
+            {ctx.flow.probe(AWAY)}
             <Layer layer={d.layer} dir={ctx.flow.dir} portal={props.portal} onKey={d.onKey} {...d.onBackdrop}>
               {given.children}
             </Layer>

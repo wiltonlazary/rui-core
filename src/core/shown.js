@@ -2,6 +2,8 @@
 // where their nodes are in the tree, on every renderer, rather than the order
 // they registered in (an item shown later registers last).
 
+import { $active, $untrack } from 'ren-core';
+
 /** A node's parent on any renderer (the DOM's parentNode, a drawn node's parent). @param {any} n */
 export const parentOf = n => n?.parentNode ?? n?.parent ?? null;
 /** A node's first child. @param {any} n */
@@ -11,6 +13,12 @@ const nextOf = n => n.nextSibling ?? n.next ?? null;
 
 /** The nodes that only measure (flow.jsx's probe): in the tree, no part of what it shows. @type {WeakSet<any>} */
 export const PROBES = new WeakSet();
+
+/** Whether a part (`$parts`) shows: a probe takes no place among children laid out one by one. @param {any} part */
+export const shows = part => !PROBES.has(part);
+
+/** Whether the part of a `For`'s row over them shows: said once, as its row is made (its part never changes). @param {() => any} part */
+export const placed = part => $untrack($active(), () => shows(part()));
 
 /** A node's children, in tree order, the probes left out. @param {any} n @returns {any[]} */
 export const kidsOf = n => {

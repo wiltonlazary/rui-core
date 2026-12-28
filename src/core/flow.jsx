@@ -146,19 +146,40 @@ export function Onward(props) {
 /** A probe's point, px: a box a host can watch move (one of no size it cannot). */
 const POINT = 2; // count: whole pixels, so the move shows at any device scale
 
-/** Two unseen points in a row of their own: `at` is given the row, and `measure` called when it is laid out and when the first point moves. @param {{ at: (node: any) => void, measure: () => void }} props */
+/** Where the probe of a box's own rows stands: in that box, at its top. @type {Record<string, any>} */
+const HERE = { position: 'absolute', top: 0 };
+
+/**
+ * Where the probe of what opens over the page stands: at the viewport's
+ * corner, out of the regions around it, so none hides it from a host that
+ * watches it move and none scrolls further for it (a canvas counts a fixed
+ * box from where it would flow: its margins end it there).
+ * @type {Record<string, any>}
+ */
+export const AWAY = { position: 'fixed', top: POINT, left: 2 * POINT, margin: [-POINT, 0, 0, -2 * POINT] };
+
+/**
+ * Two unseen points in a row of their own, the first at the row's start and
+ * the second at its left: on one spot left to right, apart right to left,
+ * however the page turns or scales them. `at` is given the row, and
+ * `measure` called when it is laid out and when the first point moves.
+ * @param {{ at: (node: any) => void, measure: () => void, place: Record<string, any> }} props
+ */
 function Probe(props) {
   const row = (/** @type {any} */ n) => {
     PROBES.add(n);
     props.at(n);
   };
   // Heard from the ref: it runs as the probe is built, where a listener has its root and its owner (an effect
-  // run by a write from outside the view, a timer's or a store's, has no view being built).
-  const first = (/** @type {any} */ n) => void $moves(n, props.measure);
+  // run by a write from outside the view, a timer's or a store's, has no view being built). Not where it cannot be
+  // measured (a worker's Handle): each step of a scroll would cross to be told nothing.
+  const first = (/** @type {any} */ n) => {
+    if (typeof n.getBoundingClientRect === 'function') $moves(n, props.measure);
+  };
   return (
-    <View {...DECOR} ref={row} onResize={props.measure} style={{ position: 'absolute', top: 0, width: 2 * POINT, height: POINT, direction: 'row', pointerEvents: 'none' }}>
+    <View {...DECOR} ref={row} onResize={props.measure} style={{ ...props.place, width: 2 * POINT, height: POINT, direction: 'row', pointerEvents: 'none' }}>
       <View ref={first} style={{ width: POINT, height: POINT, shrink: 0 }} />
-      <View style={{ width: POINT, height: POINT, shrink: 0 }} />
+      <View style={{ position: 'absolute', left: 0, top: 0, width: POINT, height: POINT }} />
     </View>
   );
 }
@@ -166,10 +187,11 @@ function Probe(props) {
 /**
  * The way of a component's rows as a signal, for what its style needs:
  * `rtl()` (tracked), read from two unseen points in a row of their own,
- * the `probe` (one at a time, in a box whose rows run that way), when it
- * is laid out, at each `measure()`, and when the first point moves: a `dir`
- * changed above it makes the two change places. `dir()` (tracked) is that
- * way for a box laid out elsewhere (`Over`): undefined until it was read.
+ * the `probe` (one at a time, in a box whose rows run that way; `AWAY` for
+ * what opens over the page), when it is laid out, at each `measure()`, and
+ * when the first point moves: a `dir` changed above it takes that point to
+ * the row's other end. `dir()` (tracked) is that way for a box laid out
+ * elsewhere (`Over`): undefined until it was read.
  */
 export function $flow() {
   const R = $active();
@@ -181,12 +203,15 @@ export function $flow() {
   // Unset, a box inherits the layer's way.
   const dir = () => /** @type {'ltr' | 'rtl'} */ ($read(told) ? (rtl() ? 'rtl' : 'ltr') : undefined);
   const measure = () => {
-    const way = wayOf(node);
-    if (way === 0) return;
-    if (way < 0 !== $untrack(R, rtl)) $write(on, way < 0);
+    if (node === null) return;
+    const [start, left] = kidsOf(node).map(boxOf);
+    // Gone, not laid out, or scaled to nothing on an axis, they do not say.
+    if (!(start?.width > 0 && start.height > 0)) return;
+    const apart = start.x !== left.x || start.y !== left.y;
+    if (apart !== $untrack(R, rtl)) $write(on, apart);
     if (!$untrack(R, () => $read(told))) $write(told, true);
   };
-  const probe = () => <Probe at={(/** @type {any} */ n) => (node = n)} measure={measure} />;
+  const probe = (place = HERE) => <Probe at={(/** @type {any} */ n) => (node = n)} measure={measure} place={place} />;
   return { rtl, dir, measure, probe };
 }
 
@@ -200,7 +225,7 @@ export function $flow() {
 export function Over(props) {
   return (
     <>
-      {props.flow.probe()}
+      {props.flow.probe(AWAY)}
       <Portal>{props.children}</Portal>
     </>
   );

@@ -13,7 +13,7 @@ import { $delay } from '../../core/overlays/shared.jsx';
 import { $elapsed } from '../../core/feedback/anim.js';
 import { $follow } from '../../core/misc/tween.js';
 import { labelsIn } from '../../theme/labels.js';
-import { $flow } from '../../core/flow.jsx';
+import { AWAY, $flow } from '../../core/flow.jsx';
 
 /** @typedef {import('ren-core').Graph} Root */
 /** @typedef {'idle' | 'running' | 'held' | 'finishing'} LoadBarPhase */
@@ -189,7 +189,7 @@ export function LoadBar(props) {
     <LoadBarContext value={store}>
       {portal ? <Portal>{bar}</Portal> : bar}
       {props.children}
-      {flow.probe()}
+      {flow.probe(AWAY)}
     </LoadBarContext>
   );
 }

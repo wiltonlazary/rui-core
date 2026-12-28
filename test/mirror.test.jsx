@@ -23,13 +23,14 @@ import { Notifications, $notifications } from 'rui-core/notifications';
 import { LoadBar, $loadBar } from 'rui-core/load-bar';
 import { Launcher, $launcher } from 'rui-core/launcher';
 import { Dropzone } from 'rui-core/dropzone';
+import { PROBES } from '../src/core/shown.js';
 import { onDom, onSkia } from './harness.jsx';
 import { primitives } from './more-harness.jsx';
 
 const W = 480;
 const HIDDEN = 1;
-/** The kind of a drawn Action. */
-const ACTION = 5;
+/** The kinds of a drawn Edit and a drawn Action. */
+const [EDIT, ACTION] = [4, 5];
 
 /** What to do once the view being opened is built. @type {((ui: any) => void)[]} */
 let built = [];
@@ -73,6 +74,9 @@ function open(dir, view) {
 
 const near = (/** @type {number} */ v) => Math.round(v * 2) / 2;
 
+/** What a view shows on Skia, in tree order: its probes only measure, and stand where they do it best. @param {any} ui */
+const shownOf = ui => primitives(ui).filter(i => !PROBES.has(i) && !PROBES.has(i.parent));
+
 /** What an item shows of itself: its box, its side borders, its corners, and the points of its figures where its parent does not clip them (a checkmark is the same in any row, so of a figure drawn once only in `pointers`). @param {any} item @param {boolean} reflect as in a mirror across the page @param {boolean} pointers */
 function seen(item, reflect, pointers) {
   const b = item.getBoundingClientRect();
@@ -110,7 +114,7 @@ const POINTERS = /Pagination|calendar|pointer icons/;
 /** Fails where `rtl` is not `ltr` in a mirror. @param {any} ltr @param {any} rtl @param {string} what */
 function mirrors(ltr, rtl, what) {
   const pointers = POINTERS.test(what);
-  const [a, b] = [primitives(ltr), primitives(rtl)];
+  const [a, b] = [shownOf(ltr), shownOf(rtl)];
   assert.equal(b.length, a.length, `${what}: the same items`);
   a.forEach((item, i) => {
     const [want, got] = [seen(item, true, pointers), seen(b[i], false, pointers)];
@@ -308,6 +312,14 @@ function pressFirst(ui) {
   ui.skia.release(box.x + box.width / 2, box.y + box.height / 2);
 }
 
+/** Presses the first Edit of a view with the right button: its menu. @param {any} ui */
+function rightPress(ui) {
+  const at = { bubbles: true, cancelable: true, button: 2, buttons: 2, pointerId: 1 };
+  if (ui.skia === undefined) return void ui.nodes('Edit')[0].dispatchEvent(new ui.window.PointerEvent('pointerdown', at));
+  const box = primitives(ui).find(i => i.kind === EDIT).getBoundingClientRect();
+  ui.skia.secondary(box.x + box.width / 2, box.y + box.height / 2, { button: 2, buttons: 2 });
+}
+
 /** Each open over the page, from inside the View whose `dir` it takes. @type {Record<string, () => any>} */
 const PANELS = {
   'Popover, aligned to its trigger': () => ['bottom-start', 'bottom', 'top-end'].map(at => popover(at)),
@@ -339,6 +351,12 @@ const PANELS = {
   LoadBar: () => <LoadBar><Then of={$loadBar} act={b => b.to(40)} /></LoadBar>,
   Launcher: () => <Launcher actions={[{ id: 'a', label: 'action', start: <T />, hint: 'hint' }]}><Then of={$launcher} act={l => l.open()} /></Launcher>,
   Pin: () => <Pin at={{ top: 0, left: 0, right: 0 }}>{pairOf()}</Pin>,
+  "a field's own menu, at the pointer": () => [<TextInput defaultValue="v" editMenu="app" />, <Then act={(_, ui) => rightPress(ui)} />],
+};
+
+/** What a browser alone opens: files dragged over the page show it. @type {Record<string, () => any>} */
+const DRAGGED = {
+  'Dropzone.Screen': () => [<Dropzone.Screen><Text>drop</Text></Dropzone.Screen>, <Then act={(_, ui) => ui.document.dispatchEvent(new ui.window.Event('dragenter'))} />],
 };
 
 describe('an open panel takes the dir it is opened under', () => {
@@ -360,10 +378,12 @@ describe('an open panel takes the dir it is opened under', () => {
       for (const s of [live, ltr, rtl]) s.dispose();
     });
 
-  it('on the DOM all of it reads that way: no dir of its own until the layout says, then the one it is opened under', () => {
-    for (const [what, view] of Object.entries(PANELS)) {
+  it('on the DOM all of it reads that way, whichever way the page does: no dir of its own until the layout says, then the one it is opened under', () => {
+    for (const [what, view] of Object.entries({ ...PANELS, ...DRAGGED }))
+    for (const way of ['rtl', 'ltr']) {
       const clock = manualClock();
-      const ui = onDom(() => <Clock value={clock}><Rui><View dir="rtl" style={{ width: W }}>{view()}</View></Rui></Clock>);
+      const ui = onDom(() => <Clock value={clock}><Rui><View dir={way} style={{ width: W }}>{view()}</View></Rui></Clock>);
+      ui.document.documentElement.dir = way === 'rtl' ? 'ltr' : 'rtl';
       const settle = () => {
         $flush(ui.root);
         ui.report();
@@ -376,7 +396,7 @@ describe('an open panel takes the dir it is opened under', () => {
       for (const act of acts) act(ui);
       settle();
       const all = () => [...ui.document.body.querySelectorAll('[data-ren]')];
-      assert.ok(all().every(n => ['rtl', null].includes(n.getAttribute('dir'))), `${what}: no other dir`);
+      assert.ok(all().every(n => [way, null].includes(n.getAttribute('dir'))), `${what}: no other dir`);
       // happy-dom lays nothing out: the probes' points get the places a browser gives them.
       const proto = ui.window.HTMLElement.prototype;
       const base = proto.getBoundingClientRect;
@@ -384,16 +404,19 @@ describe('an open panel takes the dir it is opened under', () => {
         const point = (/** @type {any} */ n) => n?.style?.width === '2px' && n.style.height === '2px';
         const probe = point(this) ? this.parentElement : point(this.firstElementChild) ? this : null;
         if (probe === null) return base.call(this);
-        const back = probe.closest('[dir]')?.getAttribute('dir') === 'rtl' ? -1 : 1;
-        const x = this === probe ? 0 : 2 * back * [...probe.children].indexOf(this);
+        // A row's children from its start, but for one placed at its left.
+        const start = 2 * [...probe.children].indexOf(this);
+        const x = this === probe || this.style.position === 'absolute' ? 0 : probe.closest('[dir]').getAttribute('dir') === 'rtl' ? 2 - start : start;
         const [width, height] = this === probe ? [4, 2] : [2, 2];
         return /** @type {any} */ ({ x, y: 0, left: x, top: 0, width, height, right: x + width, bottom: height });
       };
       settle();
       // The prototype is every window's.
       proto.getBoundingClientRect = base;
-      const out = all().filter(n => ['Label', 'Action', 'Edit'].includes(n.getAttribute('data-ren')) && n.closest('[dir]')?.getAttribute('dir') !== 'rtl');
-      assert.deepEqual(out.map(n => n.textContent), [], `${what}: every text and control under dir="rtl"`);
+      const texts = all().filter(n => ['Label', 'Action', 'Edit'].includes(n.getAttribute('data-ren')));
+      const out = texts.filter(n => n.closest('[dir]')?.getAttribute('dir') !== way);
+      assert.deepEqual(out.map(n => n.textContent), [], `${what}: every text and control under dir="${way}"`);
+      if (what in DRAGGED) assert.ok(texts.length > 0, `${what}: shown`);
       ui.dispose();
     }
   });

@@ -6,15 +6,19 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { $flush } from 'rrx-core';
+import { Window } from 'happy-dom';
+import { $flush, $root, $dispose } from 'rrx-core';
 import { View } from 'ren-core';
-import { Rui, Clock, manualClock, Popover, Panes, Rating, Tabs, Menubar, Menu, Pagination, SegmentedControl, Tree, TreeSelect, Cascader, ScrollRow, Marquee, Text } from 'rui-core';
+import { serve } from 'ren-core/worker';
+import { connect } from 'ren-core/remote';
+import { $dom } from 'ren-dom';
+import { Rui, Clock, manualClock, Popover, Panes, Rating, Tabs, Menubar, Menu, Pagination, SegmentedControl, Tree, TreeSelect, Cascader, ScrollRow, Marquee, Table, Text, TextInput } from 'rui-core';
 import { Sortable, JsonTree } from 'rui-core/more';
 import { Carousel } from 'rui-core/carousel';
 import { Calendar, DayStrip, TimeSlots } from 'rui-core/dates';
 import { alongRow, mirrored } from '../src/core/flow.jsx';
 import { parentOf } from '../src/core/shown.js';
-import { onSkia } from './harness.jsx';
+import { onSkia, closeWindow } from './harness.jsx';
 import { primitives } from './more-harness.jsx';
 
 /** @typedef {'ltr' | 'rtl'} Dir */
@@ -124,6 +128,41 @@ describe('the way of a row', () => {
       assert.equal(mirrored(row), dir === 'rtl', dir);
       ui.dispose();
     }
+  });
+
+  it('is not asked for in a worker, which cannot measure: no move of it crosses, scroll as the page may', { timeout: 30000 }, async t => {
+    const window = new Window();
+    const container = window.document.body.appendChild(window.document.createElement('main'));
+    const host = /** @type {any} */ ($dom(/** @type {any} */ (window.document)));
+    /** What the worker's view listens to. @type {string[]} */
+    const heard = [];
+    const listen = host.listen;
+    host.listen = (/** @type {any} */ node, /** @type {string} */ type, /** @type {any[]} */ ...rest) => {
+      heard.push(type);
+      return listen.call(host, node, type, ...rest);
+    };
+    const root = $root('worker');
+    const { port1, port2 } = new MessageChannel();
+    const connection = connect(port2, host, container, { schedule: 'now' });
+    const session = serve(() => (
+      <Rui>
+        <TextInput start={<Text>x</Text>} defaultValue="v" />
+        <Table lines="columns"><Table.Body><Table.Row><Table.Cell>cell</Table.Cell></Table.Row></Table.Body></Table>
+        <Popover defaultOpen><Popover.Trigger><Text>open</Text></Popover.Trigger><Popover.Panel><Text>inside</Text></Popover.Panel></Popover>
+      </Rui>
+    ), { port: port1, root });
+    t.after(() => {
+      session.close();
+      connection.close();
+      port1.close();
+      port2.close();
+      $dispose(root);
+      closeWindow(window);
+    });
+    await connection.idle();
+    assert.ok(window.document.body.textContent.includes('inside'), 'shown');
+    assert.ok(heard.length > 0, 'listened to');
+    assert.ok(!heard.includes('move'), `listens to ${[...new Set(heard)].join(', ')}`);
   });
 
   it('is left to right where nothing says: no node, nothing laid out, one item', () => {

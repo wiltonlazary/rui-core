@@ -12,7 +12,7 @@ import { pressOf } from '../buttons/button.jsx';
 import { textual, textOf } from '../feedback/feedback.jsx';
 import { $navValue } from './state.js';
 import { DECOR, flag, state as aria, $uid } from '../../theme/meaning.js';
-import { inShownOrder } from '../shown.js';
+import { inShownOrder, placed } from '../shown.js';
 import { handOn } from '../ref.js';
 import { activeOf } from '../overlays/shared.jsx';
 import { alongRow, $flow } from '../flow.jsx';
@@ -151,7 +151,7 @@ function stopOf(tabs) {
 
 /** Tabs that share the list's width, each tab as rendered. @param {{ children?: any }} props */
 function FillTabs(props) {
-  return <For each={$parts(props.children)}>{part => <View style={{ grow: 1, width: 0, align: 'stretch' }}>{part}</View>}</For>;
+  return <For each={$parts(props.children)}>{part => (placed(part) ? <View style={{ grow: 1, width: 0, align: 'stretch' }}>{part}</View> : part)}</For>;
 }
 
 /**
