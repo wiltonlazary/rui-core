@@ -8,8 +8,8 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { $flush, $signal, $read, $write } from 'rrx-core';
-import { $active, View, Show } from 'ren-core';
+import { $flush, $signal, $read, $write, $task } from 'rrx-core';
+import { $active, View, Label, Show, Pending } from 'ren-core';
 import {
   Rui, Clock, manualClock, Text, $treeState, Tree, TreeSelect, NavItem, Outline, List, Accordion, Checkbox, Radio, Switch, Chip, TextInput, PasswordInput, NumberInput,
   Select, MultiSelect, Autocomplete, TagInput, Tag, FileInput, FieldGroup, Avatar, Timeline, Stepper, Pagination, Tabs, Table, Shell, Dot, ScrollBox, ScrollRow, Alert, Button, BackIcon,
@@ -320,6 +320,24 @@ function rightPress(ui) {
   ui.skia.secondary(box.x + box.width / 2, box.y + box.height / 2, { button: 2, buttons: 2 });
 }
 
+/** happy-dom lays nothing out: until the returned call, the points of the probes in the page get the places a browser gives them. @param {any} ui */
+function probesLaidOut(ui) {
+  // The prototype is every window's.
+  const proto = ui.window.HTMLElement.prototype;
+  const base = proto.getBoundingClientRect;
+  proto.getBoundingClientRect = function () {
+    const point = (/** @type {any} */ n) => n?.style?.width === '2px' && n.style.height === '2px';
+    const probe = !this.isConnected ? null : point(this) ? this.parentElement : point(this.firstElementChild) ? this : null;
+    if (probe === null) return base.call(this);
+    // A row's children from its start, but for one placed at its left.
+    const start = 2 * [...probe.children].indexOf(this);
+    const x = this === probe || this.style.position === 'absolute' ? 0 : probe.closest('[dir]').getAttribute('dir') === 'rtl' ? 2 - start : start;
+    const [width, height] = this === probe ? [4, 2] : [2, 2];
+    return /** @type {any} */ ({ x, y: 0, left: x, top: 0, width, height, right: x + width, bottom: height });
+  };
+  return () => void (proto.getBoundingClientRect = base);
+}
+
 /** Each open over the page, from inside the View whose `dir` it takes. @type {Record<string, () => any>} */
 const PANELS = {
   'Popover, aligned to its trigger': () => ['bottom-start', 'bottom', 'top-end'].map(at => popover(at)),
@@ -397,26 +415,58 @@ describe('an open panel takes the dir it is opened under', () => {
       settle();
       const all = () => [...ui.document.body.querySelectorAll('[data-ren]')];
       assert.ok(all().every(n => [way, null].includes(n.getAttribute('dir'))), `${what}: no other dir`);
-      // happy-dom lays nothing out: the probes' points get the places a browser gives them.
-      const proto = ui.window.HTMLElement.prototype;
-      const base = proto.getBoundingClientRect;
-      proto.getBoundingClientRect = function () {
-        const point = (/** @type {any} */ n) => n?.style?.width === '2px' && n.style.height === '2px';
-        const probe = point(this) ? this.parentElement : point(this.firstElementChild) ? this : null;
-        if (probe === null) return base.call(this);
-        // A row's children from its start, but for one placed at its left.
-        const start = 2 * [...probe.children].indexOf(this);
-        const x = this === probe || this.style.position === 'absolute' ? 0 : probe.closest('[dir]').getAttribute('dir') === 'rtl' ? 2 - start : start;
-        const [width, height] = this === probe ? [4, 2] : [2, 2];
-        return /** @type {any} */ ({ x, y: 0, left: x, top: 0, width, height, right: x + width, bottom: height });
-      };
+      const done = probesLaidOut(ui);
       settle();
-      // The prototype is every window's.
-      proto.getBoundingClientRect = base;
+      done();
       const texts = all().filter(n => ['Label', 'Action', 'Edit'].includes(n.getAttribute('data-ren')));
       const out = texts.filter(n => n.closest('[dir]')?.getAttribute('dir') !== way);
       assert.deepEqual(out.map(n => n.textContent), [], `${what}: every text and control under dir="${way}"`);
       if (what in DRAGGED) assert.ok(texts.length > 0, `${what}: shown`);
+      ui.dispose();
+    }
+  });
+
+  it("a Drawer whose content waits for its data stands at its end of the page's rows from the start", () => {
+    for (const [at, edge] of [['start', 'right'], ['end', 'left']]) {
+      const clock = manualClock();
+      /** @type {any} */
+      let open;
+      /** @type {(answer: any) => void} */
+      let answer = () => {};
+      const ui = onDom(() => {
+        const R = $active();
+        open = $signal(R, false);
+        const data = $task(R, () => 1, (_, complete) => void (answer = complete));
+        return (
+          <Clock value={clock}>
+            <Rui>
+              <Pending fallback={<Text>loading</Text>}>
+                <Drawer open={() => $read(open)} at={at} title="title"><Label text={() => $read(data)} /></Drawer>
+              </Pending>
+            </Rui>
+          </Clock>
+        );
+      });
+      ui.document.documentElement.dir = 'rtl';
+      const done = probesLaidOut(ui);
+      const settle = () => {
+        for (let i = 0; i < 2; i++) {
+          $flush(ui.root);
+          ui.report();
+          clock.advance(1000);
+        }
+        $flush(ui.root);
+      };
+      /** The edges its box is placed against, along the row. */
+      const edges = () => ['left', 'right'].filter(side => ui.document.querySelector('[role="dialog"]').parentElement.style[side] === '0px');
+      settle();
+      $write(open, true);
+      settle();
+      assert.deepEqual([edges(), ui.document.body.textContent.includes('data')], [[edge], false], `${at}: while it waits`);
+      answer({ ok: true, value: 'data' });
+      settle();
+      assert.deepEqual([edges(), ui.document.body.textContent.includes('data')], [[edge], true], `${at}: with its data`);
+      done();
       ui.dispose();
     }
   });

@@ -371,7 +371,10 @@ export function ModalContent(props) {
   const notices = $noticeRoom();
   const room = () => (portaled() ? { top: notices.top(), bottom: notices.bottom() } : { top: 0, bottom: 0 });
   if (c.kind === 'drawer') {
-    const side = () => edgeOf(read(root.at), c.flow.rtl());
+    // Until the place it is opened from has told its way (a Pending above keeps that place back while the content
+    // waits, but not the layer), its layer's own rows do: the page's.
+    const own = $flow();
+    const side = () => edgeOf(read(root.at), (c.flow.dir() === undefined ? own : c.flow).rtl());
     /** The edge box: along its edge at least the layer's length (its content's where the layer has none), the gap as padding. @returns {Record<string, any>} */
     const edge = () => {
       const s = side();
@@ -402,12 +405,15 @@ export function ModalContent(props) {
       };
     });
     return (
-      <View style={edge} {...d.onBackdrop}>
-        <View ref={d.enter} trap={d.trap} {...dialog} style={panel}>
-          {props.children}
-          {holder()}
+      <>
+        {own.probe()}
+        <View style={edge} {...d.onBackdrop}>
+          <View ref={d.enter} trap={d.trap} {...dialog} style={panel}>
+            {props.children}
+            {holder()}
+          </View>
         </View>
-      </View>
+      </>
     );
   }
   const full = () => read(root.full) === true;
