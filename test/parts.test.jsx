@@ -8,7 +8,14 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { $signal, $read, $write, $flush } from 'rrx-core';
 import { $active, For, Show } from 'ren-core';
-import { Rui, Button, IconButton, CheckIcon, Breadcrumbs, Link, Row, Text } from 'rui-core';
+import {
+  Rui, Button, IconButton, CheckIcon, Breadcrumbs, Link, Row, Text, Tabs, Field, TextInput, NumberInput, FileInput, ColorInput, PlainSelect, Select, MultiSelect, Autocomplete, TagInput, TreeSelect, Cascader, Picker,
+  Menubar, Menu, Popover, HoverCard, Tooltip, ScrollRow, Table, Accordion, Panes, OverflowList,
+} from 'rui-core';
+import { DateSelect, MonthSelect, DateInput, TimeInput } from 'rui-core/dates';
+import { AnalogClock, ContextMenu } from 'rui-core/more';
+import { Dropzone } from 'rui-core/dropzone';
+import { Carousel } from 'rui-core/carousel';
 import { both } from './harness.jsx';
 import { KIND } from './scene.js';
 
@@ -151,5 +158,54 @@ describe('children as rendered', () => {
     assert.equal(shares.length, 5, 'Skia: five shares');
     assert.deepEqual(shares.map(s => Math.round(s.getBoundingClientRect().width)), [80, 80, 80, 80, 80], 'equal shares of the row');
     dispose();
+  });
+
+  // A part is built as the list of parts is read, inside a computation: what a component keeps of its nodes is written there.
+  describe('takes any component as a part', () => {
+    /** @type {Record<string, () => any>} */
+    const PARTS = {
+      Select: () => <Select options={['a', 'b']} />,
+      MultiSelect: () => <MultiSelect options={['a', 'b']} />,
+      Autocomplete: () => <Autocomplete options={['a', 'b']} />,
+      TagInput: () => <TagInput />,
+      TreeSelect: () => <TreeSelect tree={[{ value: 'a', label: 'a' }]} />,
+      Cascader: () => <Cascader options={[{ value: 'a', label: 'a' }]} />,
+      Picker: () => <Picker options={['a']}><Button>pick</Button></Picker>,
+      PlainSelect: () => <PlainSelect options={['a']} />,
+      ColorInput: () => <ColorInput defaultValue="#ff0000" />,
+      'a Field with a Select': () => <Field label="field"><Select options={['a']} /></Field>,
+      TextInput: () => <TextInput start={<Text>x</Text>} />,
+      NumberInput: () => <NumberInput />,
+      FileInput: () => <FileInput />,
+      DateSelect: () => <DateSelect />,
+      MonthSelect: () => <MonthSelect />,
+      DateInput: () => <DateInput />,
+      TimeInput: () => <TimeInput />,
+      Menubar: () => <Menubar><Menu><Menubar.Trigger>menu</Menubar.Trigger><Menu.Panel><Menu.Item>item</Menu.Item></Menu.Panel></Menu></Menubar>,
+      Menu: () => <Menu><Menu.Trigger><Button>menu</Button></Menu.Trigger><Menu.Panel><Menu.Item>item</Menu.Item></Menu.Panel></Menu>,
+      ContextMenu: () => <ContextMenu menu={<Menu.Item>item</Menu.Item>}><Text>region</Text></ContextMenu>,
+      Popover: () => <Popover><Popover.Trigger><Text>open</Text></Popover.Trigger><Popover.Panel><Text>panel</Text></Popover.Panel></Popover>,
+      HoverCard: () => <HoverCard><HoverCard.Trigger><Text>open</Text></HoverCard.Trigger><HoverCard.Panel><Text>card</Text></HoverCard.Panel></HoverCard>,
+      Tooltip: () => <Tooltip label="tip"><Button>open</Button></Tooltip>,
+      Tabs: () => <Tabs defaultValue="a" orientation="vertical"><Tabs.List><Tabs.Tab value="a">a</Tabs.Tab></Tabs.List><Tabs.Panel value="a">panel</Tabs.Panel></Tabs>,
+      Accordion: () => <Accordion><Accordion.Item value="a"><Accordion.Trigger>a</Accordion.Trigger><Accordion.Panel>panel</Accordion.Panel></Accordion.Item></Accordion>,
+      Table: () => <Table lines="both" data={{ columns: ['a', 'b'], rows: [['1', '2']] }} />,
+      Panes: () => <Panes><Panes.Pane><Text>a</Text></Panes.Pane><Panes.Pane><Text>b</Text></Panes.Pane></Panes>,
+      OverflowList: () => <OverflowList items={['a']} renderItem={(/** @type {string} */ i) => <Text>{i}</Text>} />,
+      ScrollRow: () => <ScrollRow><Text>a</Text></ScrollRow>,
+      Carousel: () => <Carousel h={50}><Carousel.Slide><Text>a</Text></Carousel.Slide></Carousel>,
+      Dropzone: () => <Dropzone><Text>drop</Text></Dropzone>,
+      AnalogClock: () => <AnalogClock defaultValue={500} />,
+    };
+    for (const [name, part] of Object.entries(PARTS))
+      it(name, () => {
+        /** @type {Record<string, (view: any) => any>} */
+        const holders = { 'a filled Row': v => <Row fill>{v}<Button>next</Button></Row>, Breadcrumbs: v => <Breadcrumbs>{v}<Text>next</Text></Breadcrumbs>, 'a Button.Group': v => <Button.Group>{v}<Button>next</Button></Button.Group> };
+        for (const [holder, hold] of Object.entries(holders)) {
+          const { dom, skia, dispose } = both(() => <Rui>{hold(part())}</Rui>);
+          assert.deepEqual([dom.text().includes('next'), skia.text().includes('next')], [true, true], `${name} in ${holder}`);
+          dispose();
+        }
+      });
   });
 });

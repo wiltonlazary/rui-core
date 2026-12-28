@@ -3,7 +3,7 @@
 // pointer, the arrows and typing move between them, and inside an open
 // menu ArrowLeft and ArrowRight step to its neighbors.
 
-import { View, Action, read, $active, $signal, $read, $write, $untrack, $owner, $cleanup, $lookup } from 'ren-core';
+import { View, Action, read, $active, $signal, $read, $write, $writable, $untrack, $owner, $cleanup, $lookup } from 'ren-core';
 import { styled, pressLook } from '../../theme/style.js';
 import { pageColors } from '../../theme/resolve.js';
 import { state } from '../../theme/meaning.js';
@@ -29,8 +29,9 @@ function $bar(props) {
   const R = $active();
   /** @type {BarEntry[]} */
   const entries = [];
-  // Entries come and go outside any signal: this one counts the changes.
-  const order = $signal(R, 0);
+  // Entries come and go outside any signal: this one counts the changes, where the menus are built (which may be
+  // inside a computation: a filled Row builds its children in one).
+  const order = $writable($signal(R, 0));
   let changes = 0;
   // The trigger a typed key came from.
   let at = -1;

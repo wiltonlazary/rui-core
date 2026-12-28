@@ -6,7 +6,7 @@
 // centered lightbox instead (`$boxed`): a Modal holding a filter when the
 // list is long, the options, and the field's footer.
 
-import { View, Label, Action, Edit, Shape, Show, For, read, $active, $signal, $memo, $read, $write, $context, $lookup, $owner, $cleanup, $untrack, $watch, $viewport, $presses } from 'ren-core';
+import { View, Label, Action, Edit, Shape, Show, For, read, $active, $signal, $memo, $read, $write, $writable, $context, $lookup, $owner, $cleanup, $untrack, $watch, $viewport, $presses } from 'ren-core';
 import { styled, pressLook } from '../../theme/style.js';
 import { $ui } from '../../theme/theme.jsx';
 import { fontBelow, pageColors, radiusOf, shadowOf, sized, variantColors } from '../../theme/resolve.js';
@@ -54,7 +54,8 @@ export function $comboboxContext() {
 export function Combobox(props) {
   const store = props.store ?? $combobox();
   const R = $active();
-  const anchor = $signal(R, /** @type {any} */ (null));
+  // Set by its field's ref, which may run inside a computation (a filled Row builds its children in one).
+  const anchor = $writable($signal(R, /** @type {any} */ (null)));
   const ui = $ui();
   // Against its field: half the smallest spacing step.
   /** @type {Record<string, any>} */

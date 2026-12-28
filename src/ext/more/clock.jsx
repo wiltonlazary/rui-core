@@ -3,7 +3,7 @@
 // is where it last started plus the milliseconds since, so a manual clock
 // drives it in tests.
 
-import { View, Label, Shape, For, read, $active, $signal, $read, $write, $untrack, $lookup, $memo, $watch, $batch, $owner, $cleanup } from 'ren-core';
+import { View, Label, Shape, For, read, $active, $signal, $read, $write, $writable, $untrack, $lookup, $memo, $watch, $batch, $owner, $cleanup } from 'ren-core';
 import { $ui } from '../../theme/theme.jsx';
 import { styled } from '../../theme/style.js';
 import { colorOf, pageColors } from '../../theme/resolve.js';
@@ -120,8 +120,8 @@ export function AnalogClock(props) {
   const clock = /** @type {import('../../theme/motion.js').ClockValue} */ ($lookup(Clock));
   const origin = $untrack(R, () => msOf(read(props.defaultValue) ?? Date.now()));
   const smooth = () => read(props.secondHand) === 'smooth';
-  /** Quantized: a new value only when what is drawn changes (a second, or a frame when smooth). */
-  const shown = $signal(R, origin);
+  /** Quantized: a new value only when what is drawn changes (a second, or a frame when smooth). Set as it is built too, which may be inside a computation. */
+  const shown = $writable($signal(R, origin));
   // The time it runs from (`base`, where it stood as it last started) and the clock's time then (`since`).
   let base = origin;
   let since = clock.now();

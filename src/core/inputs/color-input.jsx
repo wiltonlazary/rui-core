@@ -8,7 +8,7 @@
 // picker gesture, an eye dropper pick), and a typed color is then written
 // in the field's format.
 
-import { View, Shape, $active, $signal, $read, $write, $watch, $untrack, read } from 'ren-core';
+import { View, Shape, $active, $signal, $read, $write, $writable, $watch, $untrack, read } from 'ren-core';
 import { $ui } from '../../theme/theme.jsx';
 import { pageColors } from '../../theme/resolve.js';
 import { DECOR, state } from '../../theme/meaning.js';
@@ -176,7 +176,8 @@ export function ColorInput(props) {
   const trio = own ? props : pop;
   const openState = $controlled(trio, 'open', 'defaultOpen', false, v => trio.onOpenChange?.(v));
   const isOpen = () => openState.get() === true && hasPanel() && !locked();
-  const anchor = $signal(R, /** @type {any} */ (null));
+  // Set by the field's ref, which may run inside a computation (a filled Row builds its children in one).
+  const anchor = $writable($signal(R, /** @type {any} */ (null)));
   /** The field's Edit. @type {any} */
   let edit = null;
   /** @type {Record<string, any>} */
