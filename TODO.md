@@ -29,6 +29,12 @@
   `Row fill` (or in Breadcrumbs or a Button.Group) is a part that may show
   something, open or closed: `shows` in `src/core/shown.js` leaves out a
   lone probe only. Written after the row, it takes none.
+- **On a canvas a tooltip at the pointer is a frame off after a resize.**
+  Where it reaches left (right to left, a centered one too) it stands from
+  the right edge of its layer, and a canvas tells a new size only once it has
+  painted: one frame at the old width, at the first hover after the canvas
+  changed width or as it changes under an open one (`TooltipFollow` in
+  `src/core/overlays/popover.jsx`).
 - **Two style names are not portable.** `alignSelf` in `src/core/overlays/modal.jsx`
   (the scroller of a tall Modal) and in `src/core/combobox/tags.jsx` (the
   button that closes the options) is CSS, which the canvases ignore; the
