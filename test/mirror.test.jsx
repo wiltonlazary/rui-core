@@ -9,7 +9,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { $flush, $signal, $read, $write } from 'rrx-core';
-import { $active, View } from 'ren-core';
+import { $active, View, Show } from 'ren-core';
 import {
   Rui, Clock, manualClock, Text, $treeState, Tree, TreeSelect, NavItem, Outline, List, Accordion, Checkbox, Radio, Switch, Chip, TextInput, PasswordInput, NumberInput,
   Select, MultiSelect, Autocomplete, TagInput, Tag, FileInput, FieldGroup, Avatar, Timeline, Stepper, Pagination, Tabs, Table, Shell, Dot, ScrollBox, ScrollRow, Alert, Button, BackIcon,
@@ -19,7 +19,7 @@ import { JsonTree } from 'rui-core/more';
 import { Calendar, DayStrip, DateInput, TimeInput } from 'rui-core/dates';
 import { Editor, $editor } from 'rui-core/editor';
 import { Carousel } from 'rui-core/carousel';
-import { onSkia } from './harness.jsx';
+import { onDom, onSkia } from './harness.jsx';
 import { primitives } from './more-harness.jsx';
 
 const W = 480;
@@ -206,6 +206,7 @@ const CASES = {
   'Shell, its nav and side': shell,
   'Dot, its anchor and offset': () => [{}, { offset: 4 }, { offset: 4, anchor: { x: 0.25, y: 1 } }, { label: '5' }].map(p => <Dot inline {...p}><View style={{ width: 40, height: 40 }} /></Dot>),
   'ScrollBox, its gutter': () => <ScrollBox gutter h={80}><T /></ScrollBox>,
+  'ScrollRow, its control': () => <ScrollRow w={300}><View style={{ width: 900, height: 40, shrink: 0 }}><T /></View></ScrollRow>,
   'Editor, its lists and quotes': () => {
     const store = $editor({ content: '<ul><li>one<ul><li>two</li></ul></li></ul><blockquote>q</blockquote><p>p</p>' });
     return <Editor store={store}><Editor.Content /></Editor>;
@@ -240,7 +241,7 @@ describe('dir changed under a component', () => {
   const LIVE = {
     'Carousel resting on its second slide': CASES.Carousel,
     'a looping Carousel on its last slide': () => <Carousel w={400} h={80} defaultValue={2}>{slides()}</Carousel>,
-    'ScrollRow, its control': () => <ScrollRow w={300}><View style={{ width: 900, height: 40, shrink: 0 }}><T /></View></ScrollRow>,
+    'ScrollRow, its control': CASES['ScrollRow, its control'],
     'a TextInput with a section at its start': () => <TextInput defaultValue="v" start={<T />} />,
     'vertical Tabs': () => tabs({ variant: 'outline' }),
     'Table lines': table,
@@ -255,5 +256,33 @@ describe('dir changed under a component', () => {
       live.turn('ltr');
       mirrors(rtl, live, `${what}, back`);
       for (const s of [live, ltr, rtl]) s.dispose();
+    });
+});
+
+// A write from outside the view (a timer, an answer, a store's method) runs with no view being built: what a
+// component listens to must be asked for as it is built, never from an effect such a write runs.
+describe('shown later, by code outside the view', () => {
+  for (const [what, view] of Object.entries(CASES))
+    it(what, () => {
+      for (const on of [onDom, onSkia]) {
+        /** @type {any} */
+        let shown;
+        const clock = manualClock();
+        const ui = on(() => {
+          shown = $signal($active(), false);
+          return <Clock value={clock}><Rui><View style={{ width: W }}><Show when={() => $read(shown)}>{() => view()}</Show></View></Rui></Clock>;
+        });
+        const settle = () => {
+          $flush(ui.root);
+          clock.advance(1000);
+          $flush(ui.root);
+        };
+        settle();
+        const before = ui.text();
+        $write(shown, true);
+        settle();
+        assert.equal(before, '', 'nothing before');
+        ui.dispose();
+      }
     });
 });

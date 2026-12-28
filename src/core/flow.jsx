@@ -8,7 +8,7 @@
 // `left` or a side's border), an Onward glyph (not a turned one). Internal,
 // not an entry.
 
-import { View, Shape, $active, $signal, $read, $write, $untrack, $watch, $moves } from 'ren-core';
+import { View, Shape, $active, $signal, $read, $write, $untrack, $moves } from 'ren-core';
 import { DECOR } from '../theme/meaning.js';
 import { boxOf } from './misc/tween.js';
 import { kidsOf } from './shown.js';
@@ -158,16 +158,17 @@ export function $flow() {
   const on = $signal(R, false);
   /** @type {any} */
   let node = null;
-  const first = $signal(R, /** @type {any} */ (null));
   const rtl = () => /** @type {boolean} */ ($read(on));
   const measure = () => {
     const way = wayOf(node);
     if (way !== 0 && way < 0 !== $untrack(R, rtl)) $write(on, way < 0);
   };
-  $watch(R, () => $read(first), n => (n === null ? undefined : $moves(n, measure)));
+  // Heard from the ref: it runs as the probe is built, where a listener has its root and its owner (an effect
+  // run by a write from outside the view, a timer's or a store's, has no view being built).
+  const first = (/** @type {any} */ n) => void $moves(n, measure);
   const probe = () => (
     <View {...DECOR} ref={(/** @type {any} */ n) => (node = n)} onResize={measure} style={{ position: 'absolute', top: 0, width: 2 * POINT, height: POINT, direction: 'row', pointerEvents: 'none' }}>
-      <View ref={(/** @type {any} */ n) => $write(first, n)} style={{ width: POINT, height: POINT, shrink: 0 }} />
+      <View ref={first} style={{ width: POINT, height: POINT, shrink: 0 }} />
       <View style={{ width: POINT, height: POINT, shrink: 0 }} />
     </View>
   );
