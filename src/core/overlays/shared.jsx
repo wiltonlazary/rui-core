@@ -10,7 +10,8 @@
 // centered child wider than its box overflows both sides, as CSS's). In a
 // Portal the anchor box is placed at the trigger's getBoundingClientRect()
 // less the origin of the portal's container (measured the same way, so the
-// page's scroll and a positioned container cancel out); inline (`portal`
+// page's scroll and a positioned container cancel out; `overPage`, for a
+// trigger in a panel of a three.js scene); inline (`portal`
 // false, or where a node cannot be measured, as a worker's Handle) the
 // placement box is a child of the trigger's wrapper, which is its anchor.
 
@@ -224,6 +225,21 @@ export function rectOf(node) {
   if (node == null || typeof node.getBoundingClientRect !== 'function') return null;
   const r = node.getBoundingClientRect();
   return { x: r.x ?? r.left ?? 0, y: r.y ?? r.top ?? 0, width: r.width ?? 0, height: r.height ?? 0 };
+}
+
+/**
+ * A box of a node's surface (its point, with no size) where it shows in the
+ * portal layer's: the same, but for a node in a panel of a three.js scene,
+ * whose boxes and points are in the panel's own pixels, which its surface
+ * (`getRootNode()`) places on the canvas.
+ * @param {any} node @param {{ x: number, y: number, width?: number, height?: number }} box
+ * @returns {{ x: number, y: number, width: number, height: number }}
+ */
+export function overPage(node, { x, y, width = 0, height = 0 }) {
+  const surface = typeof node?.getRootNode === 'function' ? node.getRootNode() : null;
+  if (surface?.panel !== true || typeof surface.screen !== 'function') return { x, y, width, height };
+  const [left, top, w, h] = surface.screen(null, x, y, x + width, y + height);
+  return { x: left, y: top, width: w, height: h };
 }
 
 /**
@@ -469,7 +485,8 @@ export function Placed(props) {
   const node = $untrack(R, props.anchor);
   const can = measurable(node);
   const portal = $untrack(R, props.portal) && can;
-  const box = $signal(R, { x: 0, y: 0, width: 0, height: 0 });
+  // `own`: the trigger's width in its own surface's pixels, which the panel's are as large as.
+  const box = $signal(R, { x: 0, y: 0, width: 0, height: 0, own: 0 });
   const fit = props.fit ?? $signal(R, /** @type {Fit | null} */ (null));
   /** The portal layer's box: an absolute View over it (its corner is the panel's origin). @type {any} */
   let layer = null;
@@ -480,11 +497,12 @@ export function Placed(props) {
   const flow = $flow();
   const collision = () => ({ flip: true, slide: true, ...(props.collision?.() ?? null) });
   const measure = () => {
-    const r = rectOf(node);
-    if (r === null) return;
+    const place = rectOf(node);
+    if (place === null) return;
+    const r = portal ? overPage(node, place) : place;
     if (portal) {
       const o = rectOf(layer) ?? { x: 0, y: 0 };
-      const next = { x: r.x - o.x, y: r.y - o.y, width: r.width, height: r.height };
+      const next = { x: r.x - o.x, y: r.y - o.y, width: r.width, height: r.height, own: place.width };
       if (!same(next, $untrack(R, () => $read(box)))) $write(box, next);
     }
     const v = roomOf(screen, portal ? layer : null);
@@ -527,9 +545,12 @@ export function Placed(props) {
     const [side] = at();
     const vertical = side === 'top' || side === 'bottom';
     const shift = /** @type {Fit | null} */ ($read(fit))?.shift ?? 0;
+    // Shown smaller in its scene, a trigger's width holds less than it does in the panel's pixels.
+    const b = $read(box);
+    const own = Math.round(b.own) > Math.round(b.width) ? b.own : 0;
     return {
       shrink: 0,
-      ...(width === 'trigger' ? (vertical ? { grow: 1, width: '100%' } : null) : width != null ? { width } : null),
+      ...(width === 'trigger' ? (vertical ? { grow: 1, width: '100%', ...(own > 0 ? { minWidth: own } : null) } : null) : width != null ? { width } : null),
       ...(shift !== 0 ? { position: 'relative', [vertical ? 'left' : 'top']: shift } : null),
     };
   };

@@ -3113,3 +3113,41 @@ describe('the empty part of what opens a panel', () => {
     }
   });
 });
+
+describe('a panel against a trigger in a surface of its own', () => {
+  it('stands where that surface places the trigger, as wide as the trigger is there or in its own pixels', () => {
+    /** @type {any} */
+    let trigger = null;
+    /** @type {any} */
+    let shown = null;
+    const ui = onSkia(() => (
+      <Rui motion={false}>
+        <View ref={(/** @type {any} */ n) => (trigger = n)} style={{ self: 'start', width: 100 }}>
+          <Popover defaultOpen width="trigger" at="bottom">
+            <Popover.Trigger><View style={{ width: 100, height: 20 }} /></Popover.Trigger>
+            <Popover.Panel ref={(/** @type {any} */ n) => (shown = n)}><View style={{ height: 10 }} /></Popover.Panel>
+          </Popover>
+        </View>
+      </Rui>
+    ));
+    const wrapper = trigger.first;
+    assert.equal(wrapper.getBoundingClientRect().width, 100, 'the trigger\'s wrapper');
+    const own = wrapper.getRootNode();
+    let scale = 0.5;
+    // A three.js panel's surface: its boxes are its own, which it places on the canvas.
+    wrapper.getRootNode = () => ({ panel: true, screen: (/** @type {any} */ _, /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ r, /** @type {number} */ b) => [150 + x * scale, 60 + y * scale, (r - x) * scale, (b - y) * scale] });
+    const box = () => {
+      // Measured again: the viewport changed.
+      ui.resize(ui.skia.width + 1, 360);
+      ui.skia.present();
+      const r = shown.getBoundingClientRect();
+      return [r.x, r.y, r.width].map(Math.round);
+    };
+    assert.deepEqual(box(), [125, 76, 100], 'shown at half its size: 50 wide at 150, 60, the panel centered under it');
+    scale = 2;
+    assert.deepEqual(box(), [150, 106, 200], 'at twice its size: 200 wide');
+    wrapper.getRootNode = () => own;
+    assert.deepEqual(box(), [8, 26, 100], 'in the page, clear of its edge');
+    ui.dispose();
+  });
+});

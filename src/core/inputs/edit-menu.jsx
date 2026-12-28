@@ -11,7 +11,7 @@ import { labelsIn } from '../../theme/labels.js';
 import { PointMenu } from '../overlays/point-menu.jsx';
 import { Menu } from '../overlays/menu.jsx';
 import { $menuPress } from '../overlays/menu-press.js';
-import { keyOf, prevent, handled } from '../overlays/shared.jsx';
+import { keyOf, prevent, handled, overPage } from '../overlays/shared.jsx';
 import { boxOf } from '../misc/tween.js';
 import { $clipboard } from '../../hooks/platform.js';
 import { later } from '../../hooks/shared.js';
@@ -75,7 +75,7 @@ export function $editMenu(props) {
     const secret = e.secret();
     $write(can, { undo: !locked && e.canUndo(), redo: !locked && e.canRedo(), cut: !locked && !secret && !empty, copy: !secret && !empty, paste: !locked });
     $write(refused, false);
-    $write(at, point);
+    $write(at, overPage($untrack(R, () => $read(node)), point));
     $write(keyed, keys);
     $write(open, true);
   };

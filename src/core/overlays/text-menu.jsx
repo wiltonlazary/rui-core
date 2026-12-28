@@ -6,7 +6,7 @@ import { Show, $active, $signal, $read, $write, $untrack, $presses, editOf, text
 import { $ui } from '../../theme/theme.jsx';
 import { PointMenu } from './point-menu.jsx';
 import { Menu } from './menu.jsx';
-import { activeOf, prevent } from './shared.jsx';
+import { activeOf, prevent, overPage } from './shared.jsx';
 import { pointOf } from '../misc/tween.js';
 import { $clipboard } from '../../hooks/platform.js';
 import { labelsIn } from '../../theme/labels.js';
@@ -42,7 +42,7 @@ export function TextMenu() {
     if (hit === null || (hit.pressed === true && ui.theme().control.textMenu !== 'all')) return;
     prevent(e);
     $write(found, hit);
-    $write(at, pointOf(e));
+    $write(at, overPage(target, pointOf(e)));
     $write(open, true);
   });
   const now = () => $untrack(R, () => $read(found));

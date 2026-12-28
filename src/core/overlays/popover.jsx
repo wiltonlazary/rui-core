@@ -15,7 +15,7 @@ import { styled } from '../../theme/style.js';
 import { pageColors, radiusOf, shadowOf, sized, tooltipColors } from '../../theme/resolve.js';
 import { $ui } from '../../theme/theme.jsx';
 import { LAYERS } from '../../theme/layers.js';
-import { Placed, Layer, Arrow, $controlled, $presence, timingOf, motionOf, $delay, moved, sideOf, focus, focusStill, STILL, keyOf, rectOf, partOf, dismissOf, handled, activeOf, measurable, $elsewhere, isKept, note, inWorker } from './shared.jsx';
+import { Placed, Layer, Arrow, $controlled, $presence, timingOf, motionOf, $delay, moved, sideOf, focus, focusStill, STILL, keyOf, rectOf, partOf, dismissOf, handled, activeOf, measurable, $elsewhere, isKept, note, inWorker, overPage } from './shared.jsx';
 import { $nextFrame, bordersOf } from '../misc/tween.js';
 import { tables } from '../../own.js';
 import { TriggerMeaning, state as ariaState, $uid } from '../../theme/meaning.js';
@@ -637,7 +637,7 @@ export function TooltipFollow(props) {
   const move = (/** @type {any} */ e) => {
     if (read(props.disabled)) return;
     measure();
-    $write(at, { x: e?.x ?? e?.clientX ?? 0, y: e?.y ?? e?.clientY ?? 0 });
+    $write(at, overPage(e?.currentTarget, { x: e?.x ?? e?.clientX ?? 0, y: e?.y ?? e?.clientY ?? 0 }));
   };
   const leave = () => {
     layer = null;
