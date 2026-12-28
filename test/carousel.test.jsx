@@ -8,6 +8,7 @@ import { $flush, $signal, $read, $write } from 'rrx-core';
 import { View, $active } from 'ren-core';
 import { Rui, Clock, manualClock, Text, BASE_THEME } from 'rui-core';
 import { Carousel, $carousel, stopsOf, nearest, shiftOf, sizeOf } from 'rui-core/carousel';
+import { PROBES } from '../src/core/shown.js';
 import { both } from './harness.jsx';
 
 /** @param {Partial<Parameters<typeof stopsOf>[0]>} o */
@@ -709,7 +710,8 @@ describe('Carousel on the DOM and on Skia', () => {
     // Centered, measured by the frame's onResize with no frame of the clock: the first slide starts half the frame
     // less half a slide in.
     assert.equal(Math.round(xOf(skia, 'a')), 140);
-    const lefts = () => dom.nodes('View').map((/** @type {any} */ n) => n.style.left).filter((/** @type {string} */ l) => /px$/.test(l));
+    /** Where the DOM places what it shows from a left edge: the strip (its probe's points only measure). */
+    const lefts = () => dom.nodes('View').filter((/** @type {any} */ n) => !PROBES.has(n.parentElement)).map((/** @type {any} */ n) => n.style.left).filter((/** @type {string} */ l) => /px$/.test(l));
     // The DOM's boxes are Skia's; a frame of the clock measures nothing: the frame is not reported yet.
     mirror(dom, skia);
     clock.advance(16);
