@@ -17,6 +17,7 @@ import { DECOR, named } from '../../theme/meaning.js';
 import { LAYERS } from '../../theme/layers.js';
 import { handOn } from '../../core/ref.js';
 import { labelsIn } from '../../theme/labels.js';
+import { $flow } from '../../core/flow.jsx';
 
 /** @typedef {{ spot: string, title?: any, content?: any }} OnboardingStep */
 /** @typedef {{ x: number, y: number, width: number, height: number }} Box */
@@ -74,6 +75,8 @@ export function Onboarding(props) {
   /** @type {any} */
   let root = null;
   const later = $nextFrame();
+  /** The way rows run in the tour, for the card. */
+  const flow = $flow();
   const measure = () => {
     const s = $untrack(R, current);
     const node = s === null ? null : spots.get(s.spot);
@@ -130,10 +133,13 @@ export function Onboarding(props) {
     const { card: cardWidth, room, center } = theme.sizes.box.onboarding;
     const width = Number(read(props.cardWidth) ?? cardWidth);
     const below = h === null || h.y + h.height + room <= a.height || h.y < room;
-    const left = h === null ? Math.max(0, (a.width - width) / 2) : Math.max(0, Math.min(h.x, a.width - width));
+    // Its start at the spot's, or centered without one, within the tour.
+    const free = a.width - width;
+    const rtl = flow.rtl();
+    const lead = Math.max(0, Math.min(h === null ? free / 2 : rtl ? a.width - h.x - h.width : h.x, free));
     return {
       position: 'absolute',
-      left,
+      left: rtl ? free - lead : lead,
       ...(h === null ? { top: Math.max(0, a.height / 2 - center) } : below ? { top: h.y + h.height + theme.spacing.xs } : { bottom: a.height - h.y + theme.spacing.xs }),
       width,
       direction: 'column',
@@ -173,6 +179,7 @@ export function Onboarding(props) {
         {props.children}
         <Show when={() => started() && current() !== null}>
           <View style={() => ({ position: 'absolute', inset: 0, zIndex: read(props.layer) ?? LAYERS.float })}>
+            {flow.probe()}
             <View {...DECOR} style={box(0)} />
             <View {...DECOR} style={box(1)} />
             <View {...DECOR} style={box(2)} />

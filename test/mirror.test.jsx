@@ -15,7 +15,7 @@ import {
   Select, MultiSelect, Autocomplete, TagInput, Tag, FileInput, FieldGroup, Avatar, Timeline, Stepper, Pagination, Tabs, Table, Shell, Dot, ScrollBox, ScrollRow, Alert, Button, BackIcon,
   ForwardIcon, SegmentedControl, Rating, ChevronIcon, Cascader, Popover, HoverCard, Tooltip, Menu, Modal, Drawer, Dialog, ActionBar, Floater, Pin,
 } from 'rui-core';
-import { JsonTree, Window } from 'rui-core/more';
+import { JsonTree, Onboarding, Window } from 'rui-core/more';
 import { Calendar, DayStrip, DateInput, DateSelect, TimeInput } from 'rui-core/dates';
 import { Editor, $editor } from 'rui-core/editor';
 import { Carousel } from 'rui-core/carousel';
@@ -418,6 +418,29 @@ describe('an open panel takes the dir it is opened under', () => {
       assert.deepEqual(out.map(n => n.textContent), [], `${what}: every text and control under dir="${way}"`);
       if (what in DRAGGED) assert.ok(texts.length > 0, `${what}: shown`);
       ui.dispose();
+    }
+  });
+
+  it("a tour's card starts where its spot does, within the page", () => {
+    for (const lead of [120, 340, 0]) {
+      const place = (/** @type {'ltr' | 'rtl'} */ dir) => {
+        const s = open(dir, () => (
+          <Onboarding started steps={[{ spot: 'a', title: 'title', content: 'content' }]} cardWidth={200}>
+            <View style={{ direction: 'row', height: 300 }}>
+              <View style={{ width: lead }} />
+              <Onboarding.Spot id="a"><View style={{ width: 80, height: 20 }} /></Onboarding.Spot>
+            </View>
+          </Onboarding>
+        ));
+        // Its title and content, and the card that holds them.
+        const held = primitives(s).filter(i => i.text === 'title' || i.text === 'content');
+        const boxes = [held[0].parent, ...held].map(i => i.getBoundingClientRect());
+        s.dispose();
+        return boxes;
+      };
+      const [ltr, rtl] = [place('ltr'), place('rtl')];
+      assert.equal(ltr[0].width, 200, 'the card');
+      ltr.forEach((a, i) => assert.ok(Math.abs(rtl[i].x - (W - a.x - a.width)) < 1, `the spot ${lead} px from the start: part ${i} at ${rtl[i].x}, not ${W - a.x - a.width}`));
     }
   });
 
