@@ -12,3 +12,24 @@
   and goes past the far edge, so the page scrolls sideways while it is open.
   The clearance should give way first (`collide` in
   `src/core/overlays/collide.js`).
+- **A field with a `start` is measured at each step of a scroll.** Its
+  probe tells which side its text is inset on, and ren-dom observes the
+  probe again wherever a scroll takes it: 300 such fields cost about 3 ms of
+  each frame in Chrome (30: under 0.1 ms). A Lead after the field
+  (`src/core/flow.jsx`) says the same side without measuring, once a press
+  on it reaches the field.
+- **Two style names are not portable.** `alignSelf` in `src/core/overlays/modal.jsx`
+  (the scroller of a tall Modal) and in `src/core/combobox/tags.jsx` (the
+  button that closes the options) is CSS, which the canvases ignore; the
+  portable name is `self`.
+- **In worker mode a press in an open panel only closes it.** A
+  worker's node cannot be measured, so a Popover, Menu, Select or DateSelect
+  lies in its trigger; its backdrop still goes to the portal layer, over it,
+  and takes the press on an option, an item or a day (`Panel` in
+  `src/core/overlays/popover.jsx`). With `portal={false}` the press is heard
+  and closes it too: a worker gives each handler an event of its own, so
+  `store.inside` never matches.
+- **In worker mode a Modal or Drawer closes by its Close button only.**
+  A worker's event has no `currentTarget`, so `onBackdrop` takes each press
+  for one in the dialog, and the focus does not move into it, so its layer
+  hears no Escape (`$dialog` in `src/core/overlays/modal.jsx`).
