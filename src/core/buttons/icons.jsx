@@ -243,6 +243,36 @@ const lid = (x, x2, y, rise, steps) => {
   return out;
 };
 
+/** A triangle pointing right (play, start): the same in a row that runs right to left, as players draw it. @param {Record<string, any>} props */
+export function PlayIcon(props) {
+  return icon(props, (size, color) => [{ kind: 'path', closed: true, points: scaled([0.26, 0.16, 0.82, 0.5, 0.26, 0.84], size), color, stroke: strokeOf(props, size) }]);
+}
+
+/** A square (stop). @param {Record<string, any>} props */
+export function StopIcon(props) {
+  return icon(props, (size, color) => [{ kind: 'path', closed: true, points: scaled([0.22, 0.22, 0.78, 0.22, 0.78, 0.78, 0.22, 0.78], size), color, stroke: strokeOf(props, size) }]);
+}
+
+/** A cross of two lines, upright (add, new). @param {Record<string, any>} props */
+export function AddIcon(props) {
+  return icon(props, (size, color) => {
+    const stroke = strokeOf(props, size);
+    return [segment(0.18, 0.5, 0.82, 0.5, size, color, stroke), segment(0.5, 0.18, 0.5, 0.82, size, color, stroke)];
+  });
+}
+
+/** An arrow down into a tray (download, save a file). @param {Record<string, any>} props */
+export function DownloadIcon(props) {
+  return icon(props, (size, color) => {
+    const stroke = strokeOf(props, size);
+    return [
+      segment(0.5, 0.12, 0.5, 0.64, size, color, stroke),
+      { kind: 'path', points: scaled([0.3, 0.44, 0.5, 0.64, 0.7, 0.44], size), color, stroke },
+      { kind: 'path', points: scaled([0.14, 0.66, 0.14, 0.86, 0.86, 0.86, 0.86, 0.66], size), color, stroke },
+    ];
+  });
+}
+
 /** A bin with its lid and handle, two lines down its body (delete, remove). @param {Record<string, any>} props */
 export function TrashIcon(props) {
   return icon(props, (size, color) => {

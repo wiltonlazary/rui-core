@@ -498,6 +498,34 @@ describe('Action icons', () => {
   });
 });
 
+describe('Icons for sound, adding and downloading', () => {
+  it('play, stop, add and download draw the same figures on both, outlined in the color given', async () => {
+    const rui = await import('rui-core');
+    /** Each icon's figures, and a point each must reach: the triangle's tip, the square's corner, the cross's end, the head's tip (parts of the box). */
+    const drawn = { PlayIcon: [1, [0.82, 0.5]], StopIcon: [1, [0.78, 0.78]], AddIcon: [2, [0.82, 0.5]], DownloadIcon: [3, [0.5, 0.64]] };
+    for (const [name, [count, tip]] of Object.entries(drawn)) {
+      const Icon = /** @type {any} */ (rui)[name];
+      assert.equal(typeof Icon, 'function', `${name} is exported`);
+      const { dom, skia, dispose } = both(() => (
+        <Rui>
+          <Icon size={100} color="red" />
+        </Rui>
+      ));
+      const [shape] = dom.nodes('Shape');
+      const figures = [...shape.children];
+      assert.equal(figures.length, count, `${name}: its figures`);
+      assert.ok(figures.some((/** @type {any} */ c) => c.getAttribute('fill') === 'none' || c.tagName.toLowerCase() === 'line'), `${name} outlined`);
+      assert.ok(figures.every((/** @type {any} */ c) => /^(#(?!000)|rgb)/i.test(c.getAttribute('stroke') ?? '')), `${name} in its color`);
+      const [item] = items(skia, KIND.Shape);
+      const points = item.shapes.flatMap((/** @type {any} */ f) => (f.points === undefined ? [[f.x, f.y], [f.right, f.bottom]] : f.points.flatMap((/** @type {number} */ v, /** @type {number} */ i) => (i % 2 === 0 ? [[v, f.points[i + 1]]] : []))));
+      const [x, y] = /** @type {number[]} */ (tip);
+      assert.ok(points.some((/** @type {number[]} */ p) => Math.abs(p[0] - x * 100) < 0.01 && Math.abs(p[1] - y * 100) < 0.01), `${name} reaches ${tip}: ${JSON.stringify(points)}`);
+      assert.ok(points.every((/** @type {number[]} */ p) => p.every(v => v >= 0 && v <= 100)), `${name} within its box`);
+      dispose();
+    }
+  });
+});
+
 describe('Disabled without a fill', () => {
   it('a disabled ghost or plain Button and IconButton keep no fill, their text dimmed; a solid one is filled', async () => {
     const { Button, IconButton, CloseIcon } = await import('rui-core');
