@@ -9,6 +9,7 @@ import { View, Edit } from 'ren-core';
 import { Rui, Clock, manualClock, Text, Button, BASE_THEME } from 'rui-core';
 import { Launcher, $launcher, launcherMatch, firstActions } from 'rui-core/launcher';
 import { both } from './harness.jsx';
+import { items, KIND } from './scene.js';
 
 /** Collapses whitespace. @param {string[]} parts */
 const normalize = parts => parts.join(' ').replace(/\s+/g, ' ').trim();
@@ -172,6 +173,37 @@ function setup(extra = {}, field = false) {
 }
 
 const ALL = 'Find an action Inbox Open the new mail Calendar See the week ahead Settings Theme Colors and schemes Account';
+
+describe('Launcher: the list\'s height', () => {
+  it('is its actions\', up to `height` (360)', () => {
+    const Opener = () => {
+      const store = $launcher();
+      return <Button onPress={() => store.open()}>Search</Button>;
+    };
+    const high = (/** @type {number} */ count, /** @type {Record<string, any>} */ props = {}) => {
+      const clock = manualClock();
+      const p = pair(() => (
+        <Clock value={clock}><Rui>
+          <Launcher actions={Array.from({ length: count }, (_, i) => ({ label: `Action ${i}` }))} {...props}>
+            <Opener />
+          </Launcher>
+        </Rui></Clock>
+      ), { width: 800, height: 900 });
+      p.skia.press('Search');
+      clock.advance(500);
+      $flush(p.skia.root);
+      const list = items(p.skia, KIND.Scroll).at(-1); // the first is the Modal's
+      const found = [list.getBoundingClientRect().height, list.first.getBoundingClientRect().height];
+      p.dispose();
+      return found;
+    };
+    const [few, content] = high(2);
+    assert.ok(content < 240, `two actions are ${content} high`);
+    assert.equal(few, content, 'two actions: no empty room under them');
+    assert.equal(high(40)[0], 360, 'forty: the theme\'s 360');
+    assert.equal(high(40, { height: 300 })[0], 300, 'or the height given');
+  });
+});
 
 describe('launcher keys', () => {
   it('lists runs and actions that share a label: two ungrouped runs, one label twice, two groups of one label', () => {

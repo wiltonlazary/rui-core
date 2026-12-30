@@ -23,6 +23,7 @@ import { textual } from '../data/badge.jsx';
 import { LAYERS } from '../../theme/layers.js';
 import { handOn } from '../ref.js';
 import { $flow } from '../flow.jsx';
+import { $barRoom } from '../../ext/more/shared.js';
 
 /**
  * What the parts of a table share: its props, the number of columns the
@@ -295,25 +296,47 @@ function TableCaption(props) {
 }
 
 /**
- * A Scroll for a table: `maxHeight` (or `h`) bounds it, `minWidth` keeps
- * the table from narrowing (it scrolls across then); a sticky header stays
- * at its top.
+ * A Scroll for a table, as high as the table (and its own bar across):
+ * `maxHeight` (or `h`) bounds it, `minWidth` keeps the table from
+ * narrowing (it scrolls across then); a sticky header stays at its top.
  * @param {Record<string, any>} props
  */
 function TableScroll(props) {
   // Its `minWidth` is the table's, inside it, not the Scroll's own style.
   const outer = Object.create(props, { minWidth: { value: undefined } });
-  const style = styled(outer, () => ({ shrink: 0 }));
+  const R = $active();
+  // Its height is the table's, measured, and its bar's room. Until measured (and where nothing is: a page rendered on
+  // the server) 'auto', which on the DOM is the same height; a canvas's Scroll is its theme's region high until then.
+  const bar = $barRoom();
+  const content = $signal(R, /** @type {number | null} */ (null));
+  let high = 0;
+  const style = styled(outer, () => {
+    const h = $read(content);
+    return { shrink: 0, height: h === null ? 'auto' : h + bar.room() };
+  });
   return (
     <Scroll
       {...pass(props)}
       axis={() => (read(props.minWidth) == null ? 'y' : 'both')}
       ref={(/** @type {any} */ n) => {
+        bar.ref(n);
         handOn(props.ref, n);
+      }}
+      onResize={(/** @type {{ height: number }} */ box) => {
+        high = box.height;
+        bar.onResize(box);
       }}
       style={style}
     >
-      <View style={() => ({ direction: 'column', minWidth: read(props.minWidth) ?? 0, shrink: 0 })}>{props.children}</View>
+      <View
+        onResize={(/** @type {{ height: number }} */ box) => {
+          if (high > 0) bar.onResize({ height: high }); // the table wider or narrower than the box now: a bar came or went
+          if (box.height !== $untrack(R, () => $read(content))) $write(content, box.height);
+        }}
+        style={() => ({ direction: 'column', minWidth: read(props.minWidth) ?? 0, shrink: 0 })}
+      >
+        {props.children}
+      </View>
     </Scroll>
   );
 }

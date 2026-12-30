@@ -120,12 +120,14 @@ function scrollBox(props, fit) {
   let node = null;
   const ask = props.onEnd == null ? null : $endOf(props, () => node);
   // Fit (`ScrollBox.Fit`): its content's height, measured as it is laid out and changes, up to `maxHeight` (that until
-  // the first measurement, so nothing is cut). A Scroll left without a height is the renderer's region high.
+  // the first measurement, so nothing is cut), or without one all of it ('auto' until then, the DOM's same height). A
+  // Scroll left without a height is the renderer's region high.
   const content = $signal($active(), /** @type {number | null} */ (null));
   const fitted = () => {
     const max = Number(read(props.maxHeight));
-    if (!fit || !Number.isFinite(max)) return null;
+    if (!fit) return null;
     const h = $read(content);
+    if (!Number.isFinite(max)) return { height: h ?? 'auto' };
     return { height: h === null ? max : Math.min(h, max) };
   };
   /** The content's box changed size: a fit follows its height, an endless list checks its end. @param {{ height: number }} box */
@@ -211,7 +213,8 @@ function $endOf(props, scroller) {
 
 /**
  * A ScrollBox as high as its content, up to `maxHeight` (a number of px): fewer rows, a shorter box; more, `maxHeight`
- * high and scrolling. Its content's height is measured on every renderer.
+ * high and scrolling; without one, all its content high, which the box around it may shrink (`style={{ shrink: 1,
+ * minHeight: 0 }}` in a column that is bounded). Its content's height is measured on every renderer.
  * @param {Record<string, any>} props
  */
 function ScrollBoxFit(props) {

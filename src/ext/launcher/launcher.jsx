@@ -5,7 +5,7 @@
 // store (`$launcher().open()`) or its shortcut, heard root-wide (ren-core's
 // `$keys`), with or without a focus in the application.
 
-import { View, Label, Action, Edit, Scroll, Show, For, read, $active, $memo, $read, $untrack, $watch, $owner, $cleanup, $keys } from 'ren-core';
+import { View, Label, Action, Edit, Show, For, read, $active, $memo, $read, $untrack, $watch, $owner, $cleanup, $keys } from 'ren-core';
 import { styled, pressLook } from '../../theme/style.js';
 import { $ui } from '../../theme/theme.jsx';
 import { pageColors, fontBelow } from '../../theme/resolve.js';
@@ -17,6 +17,7 @@ import { LauncherContext, $launcher, launcherMatch, firstActions, matching, isGr
 import { DECOR, flag, state, $uid } from '../../theme/meaning.js';
 import { Lead } from '../../core/flow.jsx';
 import { $nextFrame } from '../../core/misc/tween.js';
+import { ScrollBox } from '../../core/misc/misc.jsx';
 import { labelsIn } from '../../theme/labels.js';
 import { $editMenu } from '../../core/inputs/edit-menu.jsx';
 
@@ -218,7 +219,7 @@ export function Launcher(props) {
           {menu.menu}
         </View>
         <View {...DECOR} style={line} />
-        <Scroll style={() => ({ maxHeight: read(props.height) ?? ui.theme().sizes.box.launcher.list, direction: 'column' })}>{actions}</Scroll>
+        <ScrollBox.Fit maxHeight={() => read(props.height) ?? ui.theme().sizes.box.launcher.list} style={{ direction: 'column' }}>{actions}</ScrollBox.Fit>
       </Modal>
     </LauncherContext>
   );

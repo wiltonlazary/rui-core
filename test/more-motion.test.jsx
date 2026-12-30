@@ -723,7 +723,7 @@ describe('Gantt on the DOM and on Skia', () => {
     assert.match(scroll.getAttribute('style'), /overflow-x: auto/);
     assert.match(domLabel(dom, 'Design').parentElement.getAttribute('style'), /position: sticky;.*left: 0px/);
     const item = primitives(skia).find(i => i.kind === 2);
-    assert.equal(item.getBoundingClientRect().height, 40 + 1 + 36, 'as high as the header and the row');
+    assert.equal(item.getBoundingClientRect().height, 40 + 1 + 36 + 8, 'as high as the header, the row and its bar');
     assert.ok(item.scrollWidth > item.clientWidth + 300, 'the timeline is wider than the chart');
     const at = (/** @type {string} */ t) => {
       skia.text();

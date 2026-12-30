@@ -243,7 +243,7 @@ describe('Snippet on the DOM and on Skia', () => {
     assert.equal(painted(skia, 'const')[6] & 4, 4, 'Skia draws it in its monospace face');
     const item = primitives(skia).find(i => i.kind === 2);
     assert.ok(item.scrollWidth > item.clientWidth + 500, 'the line is wider than the block');
-    assert.equal(item.getBoundingClientRect().height, Math.ceil(2 * 13 * 1.65) + 16, 'as high as its two lines (at the code leading, 1.65) and its padding');
+    assert.equal(item.getBoundingClientRect().height, Math.ceil(2 * 13 * 1.65) + 16 + 8, 'as high as its two lines (at the code leading, 1.65), its padding and its bar');
     const before = painted(skia, 'short')[2];
     item.scrollLeft = 200;
     $flush(skia.root);

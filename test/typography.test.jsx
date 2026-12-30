@@ -397,6 +397,90 @@ describe('rui-core typography on the DOM and on Skia', () => {
   });
 });
 
+describe('Table.Scroll: as high as its table', () => {
+  /** A Table.Scroll of `count()` rows. @param {Record<string, any>} props @param {(add: (n: number) => void) => void} [grow] */
+  const table = (props, count = 12, grow) => () => {
+    const rows = $signal($active(), count);
+    grow?.(n => $write(rows, n));
+    return (
+      <Rui>
+        <View style={{ align: 'start', direction: 'column' }}>
+          <Table.Scroll w={300} {...props}>
+            <Table data={() => ({ columns: ['Name', 'Value'], rows: Array.from({ length: $read(rows) }, (_, i) => [`row ${i}`, String(i)]) })} />
+          </Table.Scroll>
+        </View>
+      </Rui>
+    );
+  };
+  /** The Scroll's height on Skia, its content's, and the room its bar across keeps. @param {any} skia */
+  const sizes = skia => {
+    const [scroll] = items(skia, KIND.Scroll);
+    const high = scroll.getBoundingClientRect().height;
+    return { high, content: scroll.first.getBoundingClientRect().height, bar: high - scroll.clientHeight, down: scroll.scrollHeight - scroll.clientHeight };
+  };
+  const size = { width: 480, height: 900 };
+
+  it('given only minWidth, a long table is not cut and a short one not padded, its bar across below the rows', () => {
+    for (const minWidth of [600, 100]) {
+      for (const count of [12, 2]) {
+        const { skia, dispose } = both(table({ minWidth }, count), size);
+        const { high, content, bar, down } = sizes(skia);
+        assert.ok(count === 2 ? content < 240 : content > 240, `${count} rows are ${content} high`);
+        assert.equal(high, content + bar, `${count} rows at ${minWidth}: ${high} for ${content} and a bar of ${bar}`);
+        assert.ok(bar > 0, 'a canvas keeps its bar\'s room below the rows');
+        assert.equal(down, 0, 'nothing left to scroll down');
+        dispose();
+      }
+    }
+  });
+
+  it('maxHeight bounds it: more rows scroll, past the renderer\'s own height too; fewer leave it as high as they are', () => {
+    const at = (/** @type {number} */ maxHeight, /** @type {number} */ count) => {
+      const { skia, dispose } = both(table({ maxHeight }, count), size);
+      const found = sizes(skia);
+      dispose();
+      return found;
+    };
+    assert.equal(at(150, 12).high, 150);
+    assert.ok(at(150, 12).down > 0, 'the rest scrolls');
+    assert.equal(at(300, 30).high, 300);
+    const short = at(300, 2);
+    assert.equal(short.high, short.content, 'two rows: their height');
+  });
+
+  it('follows its rows as they come and go; a height of its own stays', () => {
+    /** @type {((n: number) => void)[]} */
+    const set = [];
+    const { dom, skia, dispose } = both(table({}, 2, add => set.push(add)), size);
+    const two = sizes(skia).high;
+    for (const add of set) add(12);
+    $flush(dom.root);
+    $flush(skia.root);
+    const many = sizes(skia);
+    assert.ok(many.high > two && many.high === many.content, `grown from ${two} to ${many.high}`);
+    for (const add of set) add(2);
+    $flush(skia.root);
+    assert.equal(sizes(skia).high, two, 'and back');
+    dispose();
+    const fixed = both(table({ h: 100 }), size);
+    assert.equal(sizes(fixed.skia).high, 100);
+    fixed.dispose();
+  });
+
+  it('on the DOM it is the browser\'s own content height until measured, then its content\'s and its bar\'s', () => {
+    const dom = onDom(table({ minWidth: 600 }));
+    const [scroll] = dom.nodes('Scroll');
+    assert.equal(scroll.style.height, 'auto', 'right before any measurement, and in a page rendered on the server');
+    const box = (/** @type {number} */ height) => () => /** @type {any} */ ({ x: 0, y: 0, left: 0, top: 0, width: 300, height, right: 300, bottom: height });
+    scroll.getBoundingClientRect = box(515);
+    Object.defineProperty(scroll, 'clientHeight', { value: 500 });
+    scroll.firstElementChild.getBoundingClientRect = box(500);
+    dom.report();
+    assert.equal(scroll.style.height, '515px');
+    dom.dispose();
+  });
+});
+
 describe('rui-core typography: rui\'s own headings, marks and quotes', () => {
   it('Heading takes its level\'s size and leading from headings.levels; Mark is amber', () => {
     const { dom, skia, dispose } = both(() => (
