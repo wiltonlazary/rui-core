@@ -2,7 +2,7 @@
 // column per open parent. Past `levels` columns the earliest ones fold into
 // a trail of crumbs; a search (or the list layout) shows whole paths flat.
 
-import { View, Label, Action, Edit, Shape, For, Show, read, $active, $signal, $memo, $read, $write, $untrack, $watch } from 'ren-core';
+import { View, Label, Action, Edit, Shape, For, Show, read, $active, $signal, $memo, $read, $write, $untrack } from 'ren-core';
 import { styled, pressLook } from '../../theme/style.js';
 import { $ui } from '../../theme/theme.jsx';
 import { fontBelow, pageColors } from '../../theme/resolve.js';
@@ -15,6 +15,8 @@ import { comboboxOf, storeOf, valueStyle } from './select.jsx';
 import { parseTree } from './tree.jsx';
 import { labelsIn } from '../../theme/labels.js';
 import { ScrollBox } from '../misc/misc.jsx';
+import { $activeRow } from '../misc/scroller.js';
+import { pointOf } from '../misc/tween.js';
 import { $editMenu } from '../inputs/edit-menu.jsx';
 import { alongRow, Onward, turned } from '../flow.jsx';
 
@@ -186,6 +188,7 @@ export function Cascader(props) {
   const store = $combobox(
     storeOf(props, {
       open: () => {
+        hovered = null;
         const nodes = $untrack(R, chosen);
         $write(opened, nodes === null ? [] : nodes.filter(n => n.children.length > 0));
         $write(cursor, nodes?.at(-1) ?? edgeOf($untrack(R, tree)));
@@ -235,6 +238,20 @@ export function Cascader(props) {
     $write(cursor, node);
     if (node.children.length > 0) expand(node);
     else fold(node.depth);
+  };
+  /** The node the pointer made the active one, null once a key moved on. @type {TreeNode | null} */
+  let hovered = null;
+  /** Whether a key moved since the pointer last did, and where the pointer was. */
+  let keyed = false;
+  let point = { x: NaN, y: NaN };
+  /** The pointer comes onto a row, or moves on it after a key; a row the keys scrolled under a pointer at rest is not hovered. @param {any} e @param {TreeNode} node */
+  const enter = (e, node) => {
+    const at = pointOf(e);
+    if (keyed && at.x === point.x && at.y === point.y) return;
+    point = at;
+    keyed = false;
+    hovered = node;
+    hover(node);
   };
   /** A crumb: the window starts at `level`, the keyboard kept in it. @param {number} level */
   const jump = level => {
@@ -315,6 +332,8 @@ export function Cascader(props) {
       if (key === 'Escape' && $untrack(R, store.isOpen)) handled(e);
       return store.close();
     }
+    keyed = true;
+    hovered = null;
     if ($untrack(R, flat)) flatKey(e, key);
     else columnKey(e, key);
   };
@@ -360,22 +379,25 @@ export function Cascader(props) {
     />
   );
 
-  /** A row's id, the field's active descendant while the keyboard is on it. @param {() => boolean} on */
-  const rowId = on => {
+  /** A row's id and ref: the field's active descendant while the keyboard is on it, in sight (the pointer scrolls none). @param {() => boolean} on @param {TreeNode} [node] */
+  const rowOf = (on, node) => {
     const id = $uid('node');
-    $watch(R, on, v => (v ? store.markActive(id) : undefined));
-    return id;
+    /** @type {any} */
+    let row = null;
+    $activeRow(store, id, on, () => row, () => node !== undefined && node === hovered);
+    return { id, ref: (/** @type {any} */ el) => (row = el) };
   };
 
   /** A node's row in its column. @param {TreeNode} node */
   const nodeRow = node => (
     <Action
-      id={rowId(() => here() === node)}
+      {...rowOf(() => here() === node, node)}
       role="option"
       aria-selected={state(() => isOpen(node) || isChosen(node))}
       aria-disabled={flag(() => node.disabled)}
       onPress={() => press(node)}
-      onPointerEnter={() => hovers() && hover(node)}
+      onPointerEnter={(/** @type {any} */ e) => hovers() && enter(e, node)}
+      onPointerMove={$untrack(R, hovers) ? (/** @type {any} */ e) => (keyed ? enter(e, node) : void (point = pointOf(e))) : undefined}
       style={lookOf(() => isOpen(node), () => here() === node, node.disabled)}
     >
       <ActionRow gap={() => ui.theme().control.iconGap}>
@@ -439,7 +461,7 @@ export function Cascader(props) {
     const end = () => /** @type {TreeNode} */ (route().nodes.at(-1));
     return (
       <Action
-        id={rowId(() => $read(row) === index())}
+        {...rowOf(() => $read(row) === index())}
         role="option"
         aria-selected={state(() => isChosen(end()))}
         aria-disabled={flag(() => route().disabled)}

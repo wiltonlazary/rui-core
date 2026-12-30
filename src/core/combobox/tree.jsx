@@ -1,7 +1,7 @@
 // TreeSelect: hierarchical data in a combobox panel, as
 // an indented tree, walked with the arrow keys.
 
-import { View, Label, Action, Edit, Shape, For, Show, read, $active, $signal, $memo, $read, $write, $untrack, $watch } from 'ren-core';
+import { View, Label, Action, Edit, Shape, For, Show, read, $active, $signal, $memo, $read, $write, $untrack } from 'ren-core';
 import { styled, pressLook } from '../../theme/style.js';
 import { $ui } from '../../theme/theme.jsx';
 import { pageColors } from '../../theme/resolve.js';
@@ -16,6 +16,7 @@ import { sizeOf } from '../inputs/shared.js';
 import { Chevron } from '../data/parts.jsx';
 import { labelsIn } from '../../theme/labels.js';
 import { ScrollBox } from '../misc/misc.jsx';
+import { $activeRow } from '../misc/scroller.js';
 import { $editMenu } from '../inputs/edit-menu.jsx';
 import { alongRow } from '../flow.jsx';
 
@@ -373,9 +374,11 @@ export function TreeSelect(props) {
               {(/** @type {() => TreeNode} */ node) => {
                 const n = $untrack(R, node);
                 const on = () => visible()[$read(cursor)] === n;
-                // Where the keyboard is, the row is the field's active descendant.
+                // Where the keyboard is, the row is the field's active descendant, in sight.
                 const id = $uid('node');
-                $watch(R, on, v => (v ? store.markActive(id) : undefined));
+                /** @type {any} */
+                let row = null;
+                $activeRow(store, id, on, () => row);
                 const open = () => kept() !== null || expanded.get().includes(n.value);
                 return (
                   <View style={{ direction: 'row', align: 'center', minWidth: 0 }}>
@@ -392,7 +395,7 @@ export function TreeSelect(props) {
                     ) : (
                       <View style={() => ({ width: ui.theme().sizes.iconBox.xs, shrink: 0 })} />
                     )}
-                    <Action id={id} role="treeitem" aria-level={n.depth + 1} aria-expanded={n.children.length > 0 ? aria(open) : undefined} aria-checked={() => (checks() ? checkedOf(n) : undefined)} aria-selected={() => (checks() ? undefined : values().includes(n.value) ? 'true' : 'false')} aria-disabled={flag(() => n.disabled)} onPress={() => choose(n)} style={rowStyle(on, () => n.disabled, props.size)}>
+                    <Action ref={(/** @type {any} */ el) => (row = el)} id={id} role="treeitem" aria-level={n.depth + 1} aria-expanded={n.children.length > 0 ? aria(open) : undefined} aria-checked={() => (checks() ? checkedOf(n) : undefined)} aria-selected={() => (checks() ? undefined : values().includes(n.value) ? 'true' : 'false')} aria-disabled={flag(() => n.disabled)} onPress={() => choose(n)} style={rowStyle(on, () => n.disabled, props.size)}>
                       <ActionRow gap={() => ui.theme().control.iconGap}>
                         {box(n)}
                         <Label text={n.label} ellipsis style={{ minWidth: 0 }} />

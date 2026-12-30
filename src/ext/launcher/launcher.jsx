@@ -18,6 +18,7 @@ import { DECOR, flag, state, $uid } from '../../theme/meaning.js';
 import { Lead } from '../../core/flow.jsx';
 import { $nextFrame } from '../../core/misc/tween.js';
 import { ScrollBox } from '../../core/misc/misc.jsx';
+import { $activeRow } from '../../core/misc/scroller.js';
 import { labelsIn } from '../../theme/labels.js';
 import { $editMenu } from '../../core/inputs/edit-menu.jsx';
 
@@ -241,8 +242,8 @@ function Item(p) {
   const owner = $owner(R);
   if (owner != null) $cleanup(/** @type {any} */ (owner), remove);
   const selected = () => p.list.active() === p.entry().index;
-  // Shown active, it is the search field's active descendant; leaving, or gone, it lets go.
-  $watch(R, selected, on => (on ? p.list.markActive(/** @type {string} */ (record.id)) : undefined));
+  // Shown active, it is the search field's active descendant, in sight in the list; leaving, or gone, it lets go.
+  $activeRow(p.list, /** @type {string} */ (record.id), selected, () => record.node);
   const style = styled({}, (theme, scheme) => {
     const hover = pageColors(theme, scheme).hover;
     return {

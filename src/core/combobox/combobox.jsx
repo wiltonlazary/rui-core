@@ -20,6 +20,7 @@ import { optionPadOf } from '../inputs/shared.js';
 import { grouped } from './data.js';
 import { DECOR, flag, state, $uid } from '../../theme/meaning.js';
 import { ScrollBox } from '../misc/misc.jsx';
+import { ScrollerContext, $activeRow } from '../misc/scroller.js';
 import { $editMenu } from '../inputs/edit-menu.jsx';
 
 /**
@@ -209,7 +210,8 @@ export function $boxed(props) {
 export function ComboboxPanel(props) {
   const c = $comboboxContext();
   c.pop.shown = () => read(c.root.boxed) === true || read(props.shown) !== false;
-  return () => (read(c.root.boxed) === true ? <Lightbox {...props} /> : <Anchored {...props} />);
+  // Its options scroll the box they are in, never one the field sits in.
+  return <ScrollerContext value={null}>{() => (read(c.root.boxed) === true ? <Lightbox {...props} /> : <Anchored {...props} />)}</ScrollerContext>;
 }
 
 /**
@@ -356,7 +358,8 @@ const groupLabelOf = size =>
  * `onPress`; its children
  * as its content. Where the keyboard is, it takes the accent's soft tint. It
  * means an `option`, `aria-selected` while `chosen` (or, without `chosen`,
- * while the keyboard is on it).
+ * while the keyboard is on it). In a ScrollBox the option the keyboard is on
+ * stays in sight.
  * @param {Record<string, any>} props
  */
 export function ComboboxOption(props) {
@@ -386,8 +389,8 @@ export function ComboboxOption(props) {
     const at = c.store.active();
     return at >= 0 && c.store.positionOf(record) === at;
   };
-  // Shown active, it is the field's active descendant; leaving, or gone, it lets go.
-  $watch(R, selected, on => (on ? c.store.markActive(/** @type {string} */ (record.id)) : undefined));
+  // Shown active, it is the field's active descendant, in sight in its ScrollBox; leaving, or gone, it lets go.
+  $activeRow(c.store, /** @type {string} */ (record.id), selected, () => record.node);
   // Where the keyboard is: the accent's soft tint.
   const style = styled(props, (theme, scheme) => optionLook(theme, scheme, { size: read(c.root.size), on: selected(), disabled: disabled() }));
   const ui = $ui();

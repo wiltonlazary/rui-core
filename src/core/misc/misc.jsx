@@ -11,6 +11,7 @@ import { $ui } from '../../theme/theme.jsx';
 import { pass } from '../layout/layout.jsx';
 import { $tween, boxOf, capture } from './tween.js';
 import { handOn } from '../ref.js';
+import { ScrollerContext, $bring } from './scroller.js';
 import { $barRoom } from '../../ext/more/shared.js';
 import { DECOR } from '../../theme/meaning.js';
 import { $reducedMotion } from '../../hooks/platform.js';
@@ -119,6 +120,8 @@ function scrollBox(props, fit) {
   /** @type {any} */
   let node = null;
   const ask = props.onEnd == null ? null : $endOf(props, () => node);
+  // A list's option the keyboard is on is brought into sight in the nearest box.
+  const bring = $bring(() => node);
   // Fit (`ScrollBox.Fit`): its content's height, measured as it is laid out and changes, up to `maxHeight` (that until
   // the first measurement, so nothing is cut), or without one all of it ('auto' until then, the DOM's same height). A
   // Scroll left without a height is the renderer's region high.
@@ -146,7 +149,8 @@ function scrollBox(props, fit) {
     const { direction, gap, align } = look();
     return { shrink: 0, ...(direction === undefined ? null : { direction }), ...(gap === undefined ? null : { gap }), ...(align === undefined ? null : { align }) };
   };
-  const held = ask === null && !fit && props.gutter === undefined ? props.children : <View onResize={resized} style={props.gutter === undefined ? inner : () => ({ ...inner(), grow: 1, minWidth: 0 })}>{props.children}</View>;
+  const children = <ScrollerContext value={bring}>{props.children}</ScrollerContext>;
+  const held = ask === null && !fit && props.gutter === undefined ? children : <View onResize={resized} style={props.gutter === undefined ? inner : () => ({ ...inner(), grow: 1, minWidth: 0 })}>{children}</View>;
   return (
     <Scroll
       {...pass(props)}

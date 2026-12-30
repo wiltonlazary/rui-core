@@ -18,7 +18,7 @@ import { $typeAhead } from '../misc/type-ahead.js';
 import { Chevron } from '../data/parts.jsx';
 import { MOTION } from '../../theme/motion.js';
 import { inShownOrder } from '../shown.js';
-import { boxOf } from '../misc/tween.js';
+import { reveal } from '../misc/scroller.js';
 
 /**
  * @typedef {{ node: any, disabled: () => boolean, text: () => string, opens: boolean }} MenuRecord
@@ -50,13 +50,7 @@ const itemText = props => () => {
  */
 function focusIn(scroller, node) {
   focus(node);
-  if (scroller == null || node == null) return;
-  const box = boxOf(scroller);
-  const item = boxOf(node);
-  const above = item.y - box.y;
-  const below = item.y + item.height - box.y - box.height;
-  if (above < 0) scroller.scrollTop += above;
-  else if (below > 0) scroller.scrollTop += Math.min(below, above);
+  reveal(scroller, node);
 }
 
 /**
