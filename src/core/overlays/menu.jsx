@@ -18,6 +18,7 @@ import { $typeAhead } from '../misc/type-ahead.js';
 import { Chevron } from '../data/parts.jsx';
 import { MOTION } from '../../theme/motion.js';
 import { inShownOrder } from '../shown.js';
+import { boxOf } from '../misc/tween.js';
 
 /**
  * @typedef {{ node: any, disabled: () => boolean, text: () => string, opens: boolean }} MenuRecord
@@ -43,6 +44,22 @@ const itemText = props => () => {
 };
 
 /**
+ * Focuses an item, scrolled into sight in its menu's box: the DOM's focus
+ * does so itself, a canvas scrolls nothing on a focus.
+ * @param {any} scroller @param {any} node
+ */
+function focusIn(scroller, node) {
+  focus(node);
+  if (scroller == null || node == null) return;
+  const box = boxOf(scroller);
+  const item = boxOf(node);
+  const above = item.y - box.y;
+  const below = item.y + item.height - box.y - box.height;
+  if (above < 0) scroller.scrollTop += above;
+  else if (below > 0) scroller.scrollTop += Math.min(below, above);
+}
+
+/**
  * A menu's state over a popover's: the items in order, the walk by the
  * arrow keys, the type-ahead, and closing up through the parent menus.
  * @param {Record<string, any>} root @param {'click' | 'hover'} mode @param {boolean} hovers @param {MenuStore | null} parent
@@ -61,7 +78,7 @@ function $menuStore(root, mode, hovers, parent) {
     text: i => walked[i].text(),
     skip: i => walked[i].disabled(),
     at: () => walked.findIndex(i => i.node === from),
-    go: i => focus(walked[i].node),
+    go: i => focusIn(store.scroller, walked[i].node),
   });
   // Reopened, the menu starts a fresh search.
   $watch($active(), popover.isOpen, open => (open ? undefined : seek.clear()));
@@ -87,7 +104,7 @@ function $menuStore(root, mode, hovers, parent) {
       else if (key === 'End') to = list.length - 1;
       else if (key === 'ArrowDown') to = at < 0 ? 0 : at + 1 >= list.length ? (loop ? 0 : at) : at + 1;
       else if (key === 'ArrowUp') to = at < 0 ? list.length - 1 : at - 1 < 0 ? (loop ? list.length - 1 : at) : at - 1;
-      focus(list[to]);
+      focusIn(store.scroller, list[to]);
     },
     /** @param {any} e */
     typeAhead(e) {
@@ -146,6 +163,10 @@ export function MenuTrigger(props) {
  * The panel: the items, walked with ArrowDown, ArrowUp, Home and End
  * and found by typing; Tab closes it (unless the menu is `tabbable`). A
  * branch's closes by ArrowLeft or Escape, the focus back on its item.
+ * `aria-label` names it. Over the page it is as high as the room on its
+ * side at most (or its `maxHeight`, when that is less) and its items scroll
+ * in it, without bars; in place (`portal={false}`, and in worker mode) it is
+ * as high as its items.
  * @param {Record<string, any>} props
  */
 export function MenuPanel(props) {
@@ -195,7 +216,7 @@ export function MenuPanel(props) {
   return (
     // While an app's menu is open, the browser's own never opens over it or its backdrop: a menu a right press opens
     // (ContextMenu) lies under the pointer before the browser's contextmenu event comes.
-    <Panel store={store} look={look} onKey={onKey} role="menu" prevent="contextmenu">
+    <Panel store={store} look={look} onKey={onKey} role="menu" aria-label={props['aria-label']} prevent="contextmenu" __scrolls>
       {props.children}
     </Panel>
   );

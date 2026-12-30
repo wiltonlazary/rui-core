@@ -2462,7 +2462,7 @@ describe('Menu: branches, checkbox and radio items, triggers and keys', () => {
     settle();
     assert.equal(d.text(), 'Actions New Export Delete PDF PNG');
     assert.equal(s.text(), 'Actions New Export Delete PDF PNG');
-    const drop = s.box(s.find('PDF').parent.parent.parent);
+    const drop = s.box(s.items().filter((/** @type {any} */ i) => i.get?.('role') === 'menu').at(-1));
     const anchor = s.find('Export').parent.parent.parent;
     const menu = s.box(anchor.parent);
     assert.equal(Math.round(drop.x), Math.round(s.box(anchor).right + BASE_THEME.control.panelPad / 2), 'right of its item on Skia, half a panel pad off');
@@ -2636,6 +2636,141 @@ describe('Menu: branches, checkbox and radio items, triggers and keys', () => {
   });
 
 });
+
+describe('Menu: its name and its height', () => {
+  /** A menu of `count` items at `at` (the page's padding), open by its trigger's ArrowDown, the DOM lent Skia's boxes. @param {number} count @param {Record<string, any>} [options] @param {any} [at] @param {Record<string, any>} [panel] */
+  const open = (count, options = {}, at = 20, panel = {}) => {
+    const clock = manualClock();
+    const p = pair(() => (
+      <Clock value={clock}>
+        <Rui>
+          <View style={{ padding: at }}>
+            <Menu {...options}>
+              <Menu.Trigger>
+                <Button>Open</Button>
+              </Menu.Trigger>
+              <Menu.Panel {...panel}>
+                {Array.from({ length: count }, (_, i) => <Menu.Item>{`Item ${i}`}</Menu.Item>)}
+              </Menu.Panel>
+            </Menu>
+          </View>
+        </Rui>
+      </Clock>
+    ));
+    const settle = () => {
+      clock.advance(200);
+      p.flush();
+    };
+    const boxes = lend(p.dom);
+    boxes.set(p.d.find('Open').parentElement, p.s.find('Open').parent);
+    p.d.find('Open').focus();
+    p.s.find('Open').focus();
+    p.d.key('ArrowDown');
+    p.s.key('ArrowDown');
+    settle();
+    const drawn = () => p.s.items().find((/** @type {any} */ i) => i.get?.('role') === 'menu');
+    const menu = () => p.dom.document.querySelector('[role="menu"]');
+    boxes.set(menu().parentElement, drawn().parent);
+    p.dom.document.dispatchEvent(new p.dom.window.Event('scroll'));
+    settle();
+    /** An item's box on Skia, within the panel's or not (an item never drawn yet has no text to find). @param {string} text */
+    const shown = text => {
+      const item = p.s.items().find((/** @type {any} */ i) => i.text === text);
+      if (item === undefined) return false;
+      const b = p.s.box(item);
+      const m = p.s.box(drawn());
+      return b.y >= m.y && b.y + b.height <= m.y + m.height;
+    };
+    const key = (/** @type {string} */ k) => {
+      p.d.key(k);
+      p.s.key(k);
+      settle();
+    };
+    return { ...p, settle, drawn, menu, box: () => p.s.box(drawn()), shown, key };
+  };
+
+  it('Menu.Panel takes an accessible name on both renderers', () => {
+    const p = open(2, {}, 20, { 'aria-label': 'Add' });
+    assert.equal(p.menu().getAttribute('aria-label'), 'Add');
+    assert.equal(p.drawn().get('aria-label'), 'Add');
+    p.dispose();
+  });
+
+  it('a menu longer than the room on its side stops at the page\'s clearance and scrolls; a short one is as high as its items', () => {
+    const clear = BASE_THEME.spacing.xs;
+    const p = open(30);
+    const { y, height } = p.box();
+    assert.ok(y + height <= 360 - clear, `ends at ${y + height} of 360`);
+    assert.ok(y + height > 360 - clear - 2, 'and takes the room there is');
+    assert.equal(p.menu().style.maxHeight, `${height}px`, 'the DOM: the same limit');
+    assert.ok(p.shown('Item 0'), 'its first item in sight');
+    assert.ok(!p.shown('Item 29'), 'its last out of sight, to scroll to');
+    p.dispose();
+    const short = open(3);
+    const last = short.s.box(short.s.find('Item 2').parent.parent);
+    const m = short.box();
+    assert.equal(Math.round(m.y + m.height - last.y - last.height), BASE_THEME.control.panelPad + 1, 'three items: its padding and border below the last');
+    short.dispose();
+  });
+
+  it('opens on the roomier side, up to that side\'s room', () => {
+    const p = open(30, {}, [250, 0, 0, 20]);
+    const { y, height } = p.box();
+    const trigger = p.s.box(p.s.find('Open'));
+    assert.ok(y + height <= trigger.y, 'above its trigger');
+    assert.ok(y >= BASE_THEME.spacing.xs - 1 && y < BASE_THEME.spacing.xs + 2, `from the clearance at the top: ${y}`);
+    p.dispose();
+  });
+
+  it('the arrows, End, Home and typing bring the item they reach into sight', () => {
+    const p = open(30);
+    p.key('End');
+    assert.equal(p.s.focused(), p.s.find('Item 29').parent.parent);
+    assert.ok(p.shown('Item 29'), 'End: the last item');
+    p.key('Home');
+    assert.ok(p.shown('Item 0'), 'Home: the first');
+    for (let i = 0; i < 15; i++) p.key('ArrowDown');
+    assert.ok(p.shown('Item 15'), 'the arrow keys: each on the way');
+    p.key('ArrowDown');
+    assert.ok(p.shown('Item 16'));
+    p.dispose();
+  });
+
+  it('a maxHeight of its own bounds it lower; its divider still runs edge to edge', () => {
+    const p = open(30, {}, 20, { maxHeight: 120 });
+    assert.equal(p.box().height, 120);
+    p.key('End');
+    assert.ok(p.shown('Item 29'));
+    p.dispose();
+    const clock = manualClock();
+    const q = pair(app(clock, () => (
+      <Menu defaultOpen>
+        <Menu.Trigger><Button>Open</Button></Menu.Trigger>
+        <Menu.Panel><Menu.Item>One</Menu.Item><Menu.Divider /><Menu.Item>Two</Menu.Item></Menu.Panel>
+      </Menu>
+    )));
+    clock.advance(200);
+    q.flush();
+    const menu = q.s.items().find((/** @type {any} */ i) => i.get?.('role') === 'menu');
+    const rule = q.s.items().find((/** @type {any} */ i) => i.r.height === 1 && within(i, menu));
+    const [m, r] = [q.s.box(menu), q.s.box(rule)];
+    assert.deepEqual([Math.round(r.x - m.x), Math.round(m.x + m.width - r.x - r.width)], [1, 1], 'from border to border');
+    q.dispose();
+  });
+
+  it('in place, it is as high as its items, so a branch opened in it is not cut', () => {
+    const p = open(30, { portal: false });
+    assert.ok(p.box().height > 360, 'as high as its thirty items');
+    assert.equal(p.s.items().filter((/** @type {any} */ i) => i.kind === 2 && within(i, p.drawn())).length, 0, 'no scrolling box in it');
+    p.dispose();
+  });
+});
+
+/** True when a scene item is under another. @param {any} item @param {any} over */
+function within(item, over) {
+  for (let n = item.parent; n != null; n = n.parent) if (n === over) return true;
+  return false;
+}
 
 describe('Pin, ActionBar, Glider, Floater', () => {
   it('Pin sits at its place in the layer', () => {

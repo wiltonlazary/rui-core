@@ -59,6 +59,17 @@ function sideFor(t, panel, v, o) {
   return there > asked ? other : o.side;
 }
 
+/**
+ * How high a panel on `side` can be, whole px: above or below the trigger,
+ * the room there; beside it, the viewport's height; `clear` px kept from the
+ * viewport's edges.
+ * @param {Side} side @param {Box} t @param {Box} v @param {{ offset: number, clear: number }} o
+ */
+export function heightOn(side, t, v, o) {
+  const all = v.height - 2 * o.clear;
+  return Math.floor(side === 'top' || side === 'bottom' ? Math.min(roomOn(side, t, v, o.offset) - o.clear, all) : all);
+}
+
 /** @param {number} n @param {number} lo @param {number} hi */
 const clamp = (n, lo, hi) => Math.min(Math.max(n, lo), hi);
 

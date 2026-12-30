@@ -341,7 +341,7 @@ presets and the layers.
 | Modal | size 560, `at` 'top' at offset 64, padding lg, shadow lg, motion base grow; taller than the screen, it scrolls in its layer (a Drawer's body in its panel) |
 | Drawer | `at` 'end', size 360, offset 0, motion calm |
 | Dialog | at `{ bottom: lg, right: lg }`, padding lg, shadow lg, motion base rise; its close in flow at the first row's end |
-| Popover, Menu, HoverCard | padding 8 × 12, spacing xs × sm (Menu: panel 6, items 6 × 12, labels 600), offset 6, shadow md, motion quick; HoverCard delays 80 / 240 |
+| Popover, Menu, HoverCard | padding 8 × 12, spacing xs × sm (Menu: panel 6, items 6 × 12, labels 600), offset 6, shadow md, motion quick; HoverCard delays 80 / 240; a Menu over the page as high as the room on its side at most (never under `sizes.box.menu`, 160), or its panel's `maxHeight` when that is less, its items scrolling in it without bars, the one the keys reach brought into sight; in place, and in worker mode, as high as its items |
 | Tooltip | the other scheme's roles (`tooltipColors`), padding 3 × 9 (half the label gap; `ratios.pad` of its font), font xs, offset 6, delays 500 / 100, at once on keyboard focus (ren-core's `focusVisible`: not a press's focus, nor one code gives after a press); Tooltip.Follow at 'bottom-end', offset 12 |
 | Combobox panels | offset 4, motion quick fade |
 | Backdrop, Busy | night.9 at `opacity.disabled` .45 (`opacity.muted` .7 dark), `opacity` fading the color or the gradient's stops (never the children); Busy while `shown`; Busy the body at .7; no blur |

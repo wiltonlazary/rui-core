@@ -21,6 +21,7 @@ import { tables } from '../../own.js';
 import { TriggerMeaning, state as ariaState, $uid } from '../../theme/meaning.js';
 import { handOn } from '../ref.js';
 import { $flow, Over } from '../flow.jsx';
+import { ScrollBox } from '../misc/misc.jsx';
 
 /**
  * @typedef {object} PopoverStore
@@ -48,6 +49,7 @@ import { $flow, Over } from '../flow.jsx';
  * @property {any} [near] the last press the trigger's wrapper heard, on the trigger or, inline, in the panel, but those a field in it keeps (`note`)
  * @property {() => void} [follow] measures the placement again (the trigger resized)
  * @property {any} [panel] the panel's node (Panel sets it)
+ * @property {any} [scroller] the box its content scrolls in, when it does (Panel sets it: a menu's)
  * @property {() => boolean} [shown] false while it is open with nothing to see (a combobox without options): its backdrop then lets the pointer through
  */
 
@@ -68,6 +70,9 @@ export const within = (root, node) => {
   for (let n = node; root != null && n != null; n = n.parentNode ?? n.parent ?? null) if (n === root) return true;
   return false;
 };
+
+/** The style names a panel that scrolls gives its content's box: how its children are laid out. */
+const INSIDE = /^(padding\w*|gap|rowGap|columnGap|align|justify|direction|display|columns|rows|wrap)$/;
 
 /** The popover whose panel holds what is being built: a popover opened from inside it counts as inside it. */
 const PanelAround = $context(/** @type {PopoverStore | null} */ (null));
@@ -410,7 +415,9 @@ export function PopoverPanel(props) {
  * `role` (and `aria-label`) say what it means: a `dialog` (Popover,
  * HoverCard), a `tooltip`, a `menu`; nothing for the combobox's (its
  * listbox is inside). `prevent` cancels those default actions on it and
- * its backdrop (a Menu's: the browser's context menu).
+ * its backdrop (a Menu's: the browser's context menu). `__scrolls` (a
+ * Menu's): over the page, it is as high as the room on its side at most,
+ * and its content scrolls in it.
  * @param {Record<string, any>} props
  */
 export function Panel(props) {
@@ -425,6 +432,8 @@ export function Panel(props) {
   const keep = () => read(root.persistent) === true;
   const dismiss = () => dismissOf(read(root.dismiss));
   const fit = $signal($active(), /** @type {import('./shared.jsx').Fit | null} */ (null));
+  /** How high it can be on its side, where it `scrolls`: null before a measure. */
+  const room = $signal(R, /** @type {number | null} */ (null));
   /** @type {any} */
   let drop = null;
   const onKey = (/** @type {any} */ e) => {
@@ -459,7 +468,27 @@ export function Panel(props) {
   const look = /** @type {() => Record<string, any>} */ (props.look);
   /** The side it opens on: the fitted one, else the one asked for. */
   const side = () => /** @type {import('./shared.jsx').Fit | null} */ ($read(fit))?.side ?? sideOf(read(root.at))[0];
-  const style = () => ({ ...look(), ...moved(presence.t(), motion().effect ?? FROM_SIDE[side()]) });
+  /** @param {boolean} scrolls */
+  const style = scrolls => () => ({ ...(scrolls ? framed() : look()), ...moved(presence.t(), motion().effect ?? FROM_SIDE[side()]) });
+  // A panel that `scrolls` is a column as high as the room on its side at most (never under the theme's `sizes.box.menu`: a
+  // trigger as high as the page leaves none), or its own `maxHeight` when that is less; its content's box scrolls in it,
+  // the padding inside, so what runs edge to edge still does.
+  const framed = () => {
+    const own = look();
+    const most = $read(room);
+    /** @type {Record<string, any>} */
+    const out = { direction: 'column' };
+    for (const k in own) if (!INSIDE.test(k)) out[k] = own[k];
+    if (most !== null) out.maxHeight = Math.min(Math.max(most, ui.theme().sizes.box.menu), typeof own.maxHeight === 'number' ? own.maxHeight : Infinity);
+    return out;
+  };
+  const inside = () => {
+    const own = look();
+    /** @type {Record<string, any>} */
+    const out = { shrink: 0 };
+    for (const k in own) if (INSIDE.test(k)) out[k] = own[k];
+    return out;
+  };
   const trap = () => read(root.trap) === true;
   const later = $nextFrame();
   // Open by the keyboard, or trapping: the focus goes in once it is laid
@@ -478,10 +507,13 @@ export function Panel(props) {
     <Show when={() => (presence.mounted() || keep()) && store.anchor() != null}>
       {() => {
         const hover = store.hovers ? { onPointerEnter: store.enter, onPointerLeave: store.leave } : null;
+        const measured = measurable($untrack(R, store.anchor));
+        // In place (and in a worker, always so) it does not scroll: nothing is measured, or a panel opened in it, in place too, would be cut.
+        const scrolls = props.__scrolls === true && measured && $untrack(R, portal);
         // Under the panel, built before it: a backdrop, or in a worker what hears the presses elsewhere.
         const outside = () => dismiss().outside && portal() && store.isOpen();
         const under = () =>
-          measurable($untrack(R, store.anchor)) ? (
+          measured ? (
             <Layer when={outside} layer={layer} onPointerDown={store.close} prevent={props.prevent} style={() => (store.shown?.() === false ? { pointerEvents: 'none' } : null)} />
           ) : (
             <Show when={() => outside() && store.shown?.() !== false}>{() => <Elsewhere store={store} />}</Show>
@@ -499,6 +531,7 @@ export function Panel(props) {
               collision={() => read(root.collision)}
               active={presence.mounted}
               fit={fit}
+              room={scrolls ? room : undefined}
               follow={(/** @type {() => void} */ measure) => (store.follow = measure)}
             >
               <View
@@ -512,14 +545,22 @@ export function Panel(props) {
                 role={props.role}
                 aria-label={props['aria-label']}
                 prevent={props.prevent}
-                style={style}
+                style={style(scrolls)}
                 onKey={onKey}
                 onPointerDown={mark}
                 onPointerUp={mark}
                 trap={trap}
                 {...hover}
               >
-                <PanelAround value={store}>{props.children}</PanelAround>
+                <PanelAround value={store}>
+                  {scrolls ? (
+                    <ScrollBox.Fit axis="y" bars={false} ref={(/** @type {any} */ n) => (store.scroller = n)} style={{ direction: 'column', shrink: 1, minHeight: 0 }}>
+                      <View style={inside}>{props.children}</View>
+                    </ScrollBox.Fit>
+                  ) : (
+                    props.children
+                  )}
+                </PanelAround>
                 {() => arrow()}
               </View>
             </Placed>

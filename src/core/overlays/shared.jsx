@@ -23,7 +23,7 @@ import { pageColors, colorOf } from '../../theme/resolve.js';
 import { styled, pressLook } from '../../theme/style.js';
 import { transitionStyle, presetOf } from '../misc/collapse.jsx';
 import { $tween } from '../misc/tween.js';
-import { collide } from './collide.js';
+import { collide, heightOn } from './collide.js';
 import { labelsIn } from '../../theme/labels.js';
 import { AWAY, $flow } from '../flow.jsx';
 
@@ -472,12 +472,13 @@ const same = (a, b) => a !== null && b !== null && Object.keys(a).every(k => Mat
  * `$moves`: a layout shift above it, a transform, an animation), when
  * the viewport or the panel resizes, and when `follow` (given the
  * measure) is called, as the trigger's onResize.
- * The result goes to `fit` (a signal of a Fit, or null before a measure).
+ * The result goes to `fit` (a signal of a Fit, or null before a measure),
+ * and to `room`, when given (a signal), how high a panel can be there.
  *
  * It reads the way its trigger does: the portal layer is outside the `dir`
  * above the trigger, so a probe in the trigger's wrapper tells it
  * (`$flow`), and an alignment's start and end are that way's.
- * @param {{ anchor: () => any, portal: () => boolean, at: () => string | undefined, offset: () => number, width: () => any, layer: () => number, children?: any, collision?: () => any, active?: () => boolean, fit?: any, follow?: (measure: () => void) => void }} props
+ * @param {{ anchor: () => any, portal: () => boolean, at: () => string | undefined, offset: () => number, width: () => any, layer: () => number, children?: any, collision?: () => any, active?: () => boolean, fit?: any, room?: any, follow?: (measure: () => void) => void }} props
  */
 export function Placed(props) {
   const R = $active();
@@ -510,7 +511,10 @@ export function Placed(props) {
     if (v === null || d === null || (d.width === 0 && d.height === 0)) return;
     const [side, align] = sideOf($untrack(R, props.at));
     const m = $untrack(R, collision);
-    const next = collide(r, d, v, { side, align, offset: $untrack(R, props.offset), clear: $untrack(R, ui.theme).spacing.xs, flip: m.flip !== false, slide: m.slide !== false, rtl: $untrack(R, flow.rtl) });
+    const offset = $untrack(R, props.offset);
+    const clear = $untrack(R, ui.theme).spacing.xs;
+    const next = collide(r, d, v, { side, align, offset, clear, flip: m.flip !== false, slide: m.slide !== false, rtl: $untrack(R, flow.rtl) });
+    if (props.room !== undefined) $write(props.room, heightOn(next.side, r, v, { offset, clear }));
     const was = /** @type {Fit | null} */ ($untrack(R, () => $read(fit)));
     if (was === null || was.side !== next.side || was.shift !== next.shift || was.center !== next.center || was.length !== next.length) $write(fit, next);
   };
