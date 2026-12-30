@@ -2,13 +2,15 @@
 // options from a field (Select, Autocomplete, MultiSelect, TreeSelect,
 // Cascader, a Combobox of its own, the Launcher) scrolls to it on the DOM
 // and on Skia, opened on a value and walked by its keys; a pointer scrolls none.
+// So do the TimePicker's columns, to the time.
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { $flush } from 'rrx-core';
-import { View, Action, For } from 'ren-core';
+import { $flush, $signal, $read, $write } from 'rrx-core';
+import { View, Action, For, $active } from 'ren-core';
 import { Rui, Clock, manualClock, ScrollBox, Combobox, $combobox, Select, Autocomplete, MultiSelect, Cascader, TreeSelect } from 'rui-core';
 import { Launcher, $launcher } from 'rui-core/launcher';
+import { TimePicker } from 'rui-core/dates';
 import { both } from './harness.jsx';
 
 const COUNT = 40;
@@ -255,6 +257,147 @@ describe('the active option in sight', () => {
     assert.equal(activeOf(t, 'skia'), 38);
     const [row, box] = [t.row('Item 38'), scrollerOf(t.row('Item 38'))].map(i => i.getBoundingClientRect());
     assert.ok(row.y >= box.y && row.y + row.height <= box.y + box.height + 0.5, `at ${row.y} in a list at ${box.y}, ${box.height} high`);
+    t.dispose();
+  });
+});
+
+/**
+ * A TimePicker on both renderers, its panel opened by a press on its hours.
+ * @param {Record<string, any>} props
+ */
+function picker(props) {
+  /** @type {any[]} */
+  const times = [];
+  const t = setup(() => {
+    const time = $signal($active(), props.value ?? '');
+    times.push(time);
+    return <TimePicker panel {...props} value={time} onChange={(/** @type {string} */ v) => $write(time, v)} />;
+  });
+  const body = t.dom.document.body;
+  /** What a press on a name lands on, on Skia: a segment, an option or a preset. @param {string} label */
+  const drawn = label => t.items().find(i => i.focusable !== false && (i.label === label || i.text === label) && i.get?.('role') !== 'listbox');
+  const press = (/** @type {string} */ label) => {
+    [...body.querySelectorAll('[data-ren="Action"]')].find(n => n.getAttribute('aria-label') === label || n.textContent === label).click();
+    const { x, y, width, height } = drawn(label).getBoundingClientRect();
+    t.skia.skia.press(x + width / 2, y + height / 2);
+    t.skia.skia.release(x + width / 2, y + height / 2);
+    t.settle();
+  };
+  const segment = (/** @type {string} */ name) => {
+    body.querySelector(`[role="spinbutton"][aria-label="${name}"]`).focus();
+    t.items().find(i => i.get?.('role') === 'spinbutton' && i.label === name).focus();
+    t.settle();
+  };
+  /** Each renderer's column of a name. @param {string} name @returns {any[]} */
+  const columns = name => [body.querySelector(`[role="listbox"][aria-label="${name}"]`), t.items().find(i => i.get?.('role') === 'listbox' && i.get('aria-label') === name)];
+  segment('hours');
+  press('hours');
+  return {
+    ...t, press, segment, columns,
+    /** Sets the time from outside. @param {string} v */
+    set(v) {
+      for (const time of times) $write(time, v);
+      t.settle();
+    },
+    values: () => times.map(time => $read(time)),
+    /** Asserts that an option is whole in its column, on both. @param {string} label @param {string} why */
+    shows(label, why) {
+      const [el, item] = [body.querySelector(`[role="option"][aria-label="${label}"]`), t.items().find(i => i.get?.('role') === 'option' && i.label === label)];
+      assert.ok(el && item, `${why}: ${label} is an option on both`);
+      for (const [on, node, box] of [['the DOM', el, el.closest('[data-ren="Scroll"]')], ['Skia', item, scrollerOf(item)]]) {
+        const [b, s] = [node.getBoundingClientRect(), box.getBoundingClientRect()];
+        assert.ok(b.height > 0 && b.y >= s.y - 0.5 && b.y + b.height <= s.y + s.height + 0.5, `${why}: on ${on} ${label} is at ${b.y}, ${b.height} high, in a column at ${s.y}, ${s.height} high`);
+      }
+    },
+  };
+}
+
+describe("the TimePicker's columns at the time", () => {
+  it('open with the time in sight in each', () => {
+    const t = picker({ value: '22:47:38', seconds: true });
+    for (const label of ['hours 22', 'minutes 47', 'seconds 38']) t.shows(label, 'opened');
+    t.dispose();
+  });
+
+  it('in 12 hours too', () => {
+    const t = picker({ value: '23:05', format: '12h' });
+    for (const label of ['hours 11', 'minutes 05', 'am/pm PM']) t.shows(label, 'opened');
+    t.dispose();
+  });
+
+  it('follow the arrows, Home, End and the digits typed, and scroll only the column stepped', () => {
+    const t = picker({ value: '10:00' });
+    t.segment('minutes');
+    t.key('ArrowUp', 20);
+    t.shows('minutes 20', 'twenty up');
+    const at = t.columns('minutes').map(c => c.scrollTop);
+    t.key('ArrowDown');
+    t.shows('minutes 19', 'one back');
+    assert.deepEqual(t.columns('minutes').map(c => c.scrollTop), at, 'an option in sight already scrolls nothing');
+    t.key('End');
+    t.shows('minutes 59', 'End');
+    t.key('ArrowUp');
+    t.shows('minutes 00', 'around');
+    const hours = t.columns('hours').map(c => c.scrollTop);
+    t.key('4');
+    t.key('5');
+    t.shows('minutes 45', 'typed');
+    assert.deepEqual(t.columns('hours').map(c => c.scrollTop), hours, 'the hours stay where they were');
+    t.segment('minutes');
+    t.key('Home');
+    t.shows('minutes 00', 'Home');
+    t.dispose();
+  });
+
+  it('follow a preset, and a time set from outside', () => {
+    const t = picker({ value: '01:00', presets: ['23:55'] });
+    t.press('23:55');
+    for (const label of ['hours 23', 'minutes 55']) t.shows(label, 'the preset');
+    t.set('00:30');
+    for (const label of ['hours 00', 'minutes 30']) t.shows(label, 'set');
+    t.dispose();
+  });
+
+  it('follow a time kept within its bounds', () => {
+    const t = picker({ value: '18:30', max: '20:00' });
+    t.segment('hours');
+    t.key('End');
+    assert.deepEqual(t.values(), ['20:00', '20:00']);
+    for (const label of ['hours 20', 'minutes 00']) t.shows(label, 'clamped');
+    t.dispose();
+  });
+
+  it('show the step before a time between two steps, none of them selected', () => {
+    const t = picker({ value: '10:58', minuteStep: 5 });
+    t.shows('minutes 55', 'opened');
+    assert.equal(t.columns('minutes')[0].querySelector('[aria-selected="true"]'), null);
+    t.dispose();
+  });
+
+  it('open again on a time changed while closed', () => {
+    const t = picker({ value: '01:00' });
+    t.key('Escape');
+    assert.deepEqual(t.columns('hours').map(c => c ?? null), [null, null], 'closed');
+    t.set('21:40');
+    t.press('hours');
+    for (const label of ['hours 21', 'minutes 40']) t.shows(label, 'opened again');
+    t.dispose();
+  });
+
+  it('stay where they are scrolled by hand until the time changes, and at the top with no time', () => {
+    const t = picker({ value: '' });
+    assert.deepEqual(t.columns('hours').map(c => c.scrollTop), [0, 0], 'no time');
+    t.set('22:00');
+    t.shows('hours 22', 'set');
+    for (const c of t.columns('hours')) c.scrollTop = 0;
+    t.settle();
+    assert.deepEqual(t.columns('hours').map(c => c.scrollTop), [0, 0], 'left where they were scrolled');
+    t.segment('minutes');
+    t.key('ArrowUp');
+    assert.deepEqual(t.columns('hours').map(c => c.scrollTop), [0, 0], 'the minutes alone changed');
+    t.segment('hours');
+    t.key('ArrowUp');
+    t.shows('hours 23', 'the next key');
     t.dispose();
   });
 });

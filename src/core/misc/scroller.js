@@ -1,7 +1,7 @@
 // Bringing a row into sight in the ScrollBox around it, on every renderer.
 // Internal, not an entry: the menus scroll to the item they focus with it,
-// and the lists walked from a field (the combobox family, the Launcher) to
-// the option the keyboard is on, which takes no focus.
+// and the lists walked from a field (the combobox family, the Launcher, the
+// TimePicker's columns) to the option the keyboard is on, which takes no focus.
 
 import { $active, $after, $context, $lookup, $untrack, $watch } from 'ren-core';
 import { $nextFrame, boxOf } from './tween.js';

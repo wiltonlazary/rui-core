@@ -3,7 +3,7 @@
 // TimeSlots (a grid of time slots). Values are 'HH:mm' or 'HH:mm:ss' strings
 // in 24 hours, '' when empty.
 
-import { View, Label, Action, Scroll, Show, For, $active, $signal, $read, $write, read, $untrack } from 'ren-core';
+import { View, Label, Action, Scroll, Show, For, $active, $signal, $read, $write, $watch, read, $untrack } from 'ren-core';
 import { styled, pressLook } from '../../theme/style.js';
 import { radiusOf, pageColors, sized } from '../../theme/resolve.js';
 import { Popover } from '../../core/overlays/index.js';
@@ -20,6 +20,7 @@ import { $breakpoints } from '../../theme/breakpoints.js';
 import { $ui } from '../../theme/theme.jsx';
 import { labelsIn } from '../../theme/labels.js';
 import { alongRow, Lead } from '../../core/flow.jsx';
+import { $bring } from '../../core/misc/scroller.js';
 
 /** An empty digit: a middle dot, so an unset segment reads as a blank slot, not a dash or a minus. */
 const DOT = '\u00b7';
@@ -129,8 +130,8 @@ export function fromDuration(total, seconds = true) {
  * End go to its least and greatest, digits type it (moving on when it is
  * full), Backspace clears it, ArrowLeft and ArrowRight move between
  * segments; A and P set AM and PM. A press on a segment opens the panel
- * (rui-core's Popover, below the field's start), Escape and a press outside
- * close it.
+ * (rui-core's Popover, below the field's start), each column scrolled to the
+ * time and following it as it changes; Escape and a press outside close it.
  * @param {Record<string, any>} props
  */
 export function TimePicker(props) {
@@ -361,12 +362,27 @@ export function TimePicker(props) {
       for (let n = lo; n <= hi; n += step) out.push(n);
       return out;
     };
+    // The time's option in sight as the panel opens and as the time changes, whatever changes it: the one at it, or
+    // between two steps the one before.
+    /** @type {any} */
+    let scroller = null;
+    /** @type {any[]} */
+    const options = [];
+    const at = () => {
+      const now = seg.get(parts());
+      return now === null ? -1 : numbers().findLastIndex(n => n <= now);
+    };
+    const bring = $bring(() => scroller);
+    $watch($active(), at, i => {
+      if (i >= 0) bring.to(() => at() === i, () => options[i]);
+    });
     const text = (/** @type {number} */ n) => (seg.name === 'am/pm' ? (n === 1 ? labels().pm : labels().am) : two(n));
     return (
-      <Scroll role="listbox" aria-label={seg.name} style={styled({}, theme => ({ width: theme.sizes.time.column[0], height: theme.sizes.time.column[1], direction: 'column', gap: 2 }))}>
+      <Scroll ref={(/** @type {any} */ n) => (scroller = n)} role="listbox" aria-label={seg.name} style={styled({}, theme => ({ width: theme.sizes.time.column[0], height: theme.sizes.time.column[1], direction: 'column', gap: 2 }))}>
         <For by="position" each={numbers}>
-          {n => (
+          {(n, i) => (
             <Action
+              ref={(/** @type {any} */ node) => (options[i] = node)}
               text={() => text(n())}
               label={() => `${seg.name} ${text(n())}`}
               role="option"

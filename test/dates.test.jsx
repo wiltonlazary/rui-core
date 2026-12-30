@@ -850,8 +850,8 @@ describe('TimePicker', () => {
     pressBoth(dom, skia, 'minutes');
     pressBoth(dom, skia, 'minutes 03');
     assert.deepEqual(values.values(), ['10:03', '10:03']);
-    pressBoth(dom, skia, 'hours 02');
-    assert.deepEqual(values.values(), ['02:03', '02:03']);
+    pressBoth(dom, skia, 'hours 08');
+    assert.deepEqual(values.values(), ['08:03', '08:03']);
     pressBoth(dom, skia, '23:00');
     assert.deepEqual(values.values(), ['20:00', '20:00'], 'a preset past max is clamped');
     assert.equal(same(dom, skia), '20 : 00', 'the panel closed');
@@ -1348,7 +1348,7 @@ describe('TimePicker kind="duration" and its Popover', () => {
     let item = null;
     for (const stack = [skia.skia.overlay]; stack.length > 0 && item === null; ) {
       const n = stack.shift();
-      if (n.label === 'hours 03') item = n;
+      if (n.label === 'hours 08') item = n;
       for (let c = n.first; c !== null; c = c.next) stack.push(c);
     }
     assert.ok(item !== null, 'in the overlay on Skia');
@@ -1358,11 +1358,11 @@ describe('TimePicker kind="duration" and its Popover', () => {
     skia.skia.press(hours.x + hours.width / 2, hours.y + hours.height / 2);
     skia.skia.release(hours.x + hours.width / 2, hours.y + hours.height / 2);
     $flush(skia.root);
-    assert.equal(values.list.map(s => $read(s))[1], '03:00');
+    assert.equal(values.list.map(s => $read(s))[1], '08:00');
     item.focus();
     skia.skia.key('Escape', false);
     $flush(skia.root);
-    assert.equal(skia.text(), '03 : 00', 'Escape closed it');
+    assert.equal(skia.text(), '08 : 00', 'Escape closed it');
     } finally {
       dispose();
     }
