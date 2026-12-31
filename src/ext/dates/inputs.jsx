@@ -19,7 +19,7 @@ import { $dateValue, $settings } from './shared.jsx';
 import { flag, state } from '../../theme/meaning.js';
 import { DatePanel, MonthPanel, YearPanel } from './calendar.jsx';
 import { TimeInput } from './time.jsx';
-import { handled, composing, takes } from '../../core/overlays/shared.jsx';
+import { handled, composing, prevent, takes } from '../../core/overlays/shared.jsx';
 import { labelsIn } from '../../theme/labels.js';
 
 /**
@@ -333,7 +333,11 @@ export function DateInput(props) {
                 if ($untrack(R, () => $read(open))) handled(e);
                 $write(open, false);
               }
-              else if (e.key === 'ArrowDown') show();
+              else if (e.key === 'ArrowDown') {
+                // Opened by it, the caret stays.
+                if (!$untrack(R, () => $read(open))) prevent(e);
+                show();
+              }
               props.onKey?.(e);
             }}
             end={

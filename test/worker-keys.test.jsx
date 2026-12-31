@@ -13,7 +13,7 @@ import { Window } from 'happy-dom';
 import { $root, $dispose, $flush } from 'rrx-core';
 import { View, Label, Edit, For } from 'ren-core';
 import { Rui, Clock, manualClock, Select, Autocomplete, MultiSelect, Cascader, TreeSelect, Picker, SegmentedControl, Slider, RangeSlider, AngleSlider, Rating, HueSlider, AlphaSlider, ColorPicker, Pagination, Tabs, Tree, Panes, Menu, Menubar, Popover, Floater, Button, Text } from 'rui-core';
-import { TimePicker, TimeSlots, DatePanel, YearPanel, DayStrip, DateSelect } from 'rui-core/dates';
+import { TimePicker, TimeSlots, DatePanel, YearPanel, DayStrip, DateSelect, DateInput } from 'rui-core/dates';
 import { BarChart } from 'rui-core/charts';
 import { Carousel } from 'rui-core/carousel';
 import { Compare, JsonTree, Sortable } from 'rui-core/more';
@@ -91,14 +91,16 @@ async function open(t, on, worker, view) {
     walk(skia.overlay);
     return out;
   };
+  /** @type {Record<string, number>} */
+  const KINDS = { Edit: 4, Action: 5 };
   const roleOf = (/** @type {any} */ n) => (window === null ? n.get?.('role') : n.getAttribute('role'));
   await settle();
   return {
     settle,
-    /** Focuses the first node of a role, or an Action by its place ('Action 1' the second). @param {string} role @param {string} why */
+    /** Focuses the first node of a role, or an Action or Edit by its place ('Action 1' the second). @param {string} role @param {string} why */
     async focus(role, why) {
       const [kind, at = 0] = role.split(' ');
-      const node = all().filter(n => (kind === 'Action' ? (window === null ? n.kind === 5 : n.getAttribute('data-ren') === kind) : roleOf(n) === kind))[Number(at)];
+      const node = all().filter(n => (kind in KINDS ? (window === null ? n.kind === KINDS[kind] : n.getAttribute('data-ren') === kind) : roleOf(n) === kind))[Number(at)];
       assert.ok(node, `${why}: a ${role} to focus`);
       node.focus();
       await settle();
@@ -195,6 +197,17 @@ for (const on of /** @type {('the DOM' | 'Skia')[]} */ (['the DOM', 'Skia']))
         if (on === 'the DOM') assert.deepEqual(here.filter(k => !takes.includes(k)), [], 'here it takes no other');
         assert.deepEqual(there, KEYS.filter(k => takes.includes(k) || here.includes(k)), `from a worker it takes its own (here: ${here.join(' ')})`);
       });
+
+    it('a DateInput closed takes the ArrowDown that opens it, and open leaves it to the caret', async t => {
+      for (const worker of [false, true]) {
+        const why = worker ? 'from a worker' : 'here';
+        const ui = await open(t, on, worker, () => <DateInput aria-label="D" defaultValue="2026-03-02" />);
+        await ui.focus('Edit', why);
+        await ui.key('Escape');
+        assert.equal(await ui.key('ArrowDown'), true, `${why}: closed`);
+        if (on === 'the DOM') assert.equal(await ui.key('ArrowDown'), false, `${why}: open`);
+      }
+    });
 
     it("a submenu's item takes ArrowRight, and a chart Space on its category", async t => {
       for (const worker of [false, true]) {
