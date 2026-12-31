@@ -15,7 +15,7 @@ import { CloseButton } from '../../core/buttons/index.js';
 import { toSeconds, fromSeconds, formatTime, labelsOf } from './arith.js';
 import { $dateValue, fontOf, cellStyle } from './shared.jsx';
 import { state as aria, flag } from '../../theme/meaning.js';
-import { handled, remote } from '../../core/overlays/shared.jsx';
+import { handled, remote, takes, UP_DOWN, LEFT_RIGHT, MOVES } from '../../core/overlays/shared.jsx';
 import { $breakpoints } from '../../theme/breakpoints.js';
 import { $ui } from '../../theme/theme.jsx';
 import { labelsIn } from '../../theme/labels.js';
@@ -300,6 +300,7 @@ export function TimePicker(props) {
   };
   const size = () => (typeof read(props.size) === 'string' ? read(props.size) : 'sm');
   const height = (/** @type {import('../../theme/theme.jsx').RuiThemeValue} */ theme) => heightOf(theme, size());
+  const taken = takes(() => !disabled() && MOVES);
   const segment = (/** @type {Segment} */ seg) => (
     <Action
       ref={(/** @type {any} */ n) => (nodes[seg.name] = n)}
@@ -312,6 +313,7 @@ export function TimePicker(props) {
       text={seg.text}
       onPress={() => !disabled() && panelOn() && $write(open, true)}
       onFocus={() => (typed = '')}
+      {...taken}
       onKey={keys(seg)}
       style={styled({}, (theme, scheme) => ({
         padding: [0, 2],
@@ -535,6 +537,7 @@ export function TimeSlots(props) {
     }
     value.set(time);
   };
+  const taken = takes(`${UP_DOWN} ${LEFT_RIGHT}`);
   const move = (/** @type {string} */ time, /** @type {number} */ by) => {
     const list = data();
     let at = list.indexOf(time) + by;
@@ -567,6 +570,7 @@ export function TimeSlots(props) {
         datetime={time}
         selected={() => state().selected === true}
         onPress={() => press(time())}
+        {...taken}
         onKey={keys}
         style={styled({}, (theme, scheme) => ({
           ...cellStyle(theme, scheme, state(), { width: '100%', height: /** @type {Record<string, number>} */ (theme.sizes.control)[typeof read(props.size) === 'string' ? read(props.size) : 'sm'] ?? theme.sizes.control.md, fontSize: fontOf(theme, read(props.size)), radius: radiusOf(theme, read(props.radius)), color: read(props.color) }),

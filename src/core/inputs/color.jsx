@@ -16,6 +16,7 @@ import { saturationPanel } from './color-panel.jsx';
 import { $nameOf } from './field.jsx';
 import { bordersOf } from '../misc/tween.js';
 import { handOn } from '../ref.js';
+import { takes, MOVES } from '../overlays/shared.jsx';
 import { state } from '../../theme/meaning.js';
 import { labelsIn } from '../../theme/labels.js';
 
@@ -269,7 +270,7 @@ function colorSlider(props, m) {
       style={root}
       onPointerDown={d.down} onPointerMove={d.move} onPointerUp={d.up} onPointerCancel={d.cancel}>
       <View style={() => ({ position: 'absolute', inset: 0, radius: size() / 2, overflow: 'hidden' })}>{m.background()}</View>
-      {thumb(size, () => ({ top: 0, left: `${(m.get() / m.max) * 100}%`, margin: [0, 0, 0, -size() / 2] }), onKey, m.label, { 'aria-valuenow': m.get, 'aria-valuemin': 0, 'aria-valuemax': m.max, ...name }, m.fill)}
+      {thumb(size, () => ({ top: 0, left: `${(m.get() / m.max) * 100}%`, margin: [0, 0, 0, -size() / 2] }), onKey, m.label, { 'aria-valuenow': m.get, 'aria-valuemin': 0, 'aria-valuemax': m.max, ...name, ...takes(() => !disabled() && MOVES) }, m.fill)}
     </View>
   );
 }

@@ -7,7 +7,7 @@ import { $ui } from '../../theme/theme.jsx';
 import { styled, pressLook } from '../../theme/style.js';
 import { colorOf, pageColors } from '../../theme/resolve.js';
 import { pass } from '../../core/layout/layout.jsx';
-import { keyOf } from '../../core/overlays/shared.jsx';
+import { keyOf, takes, LEFT_RIGHT } from '../../core/overlays/shared.jsx';
 import { DECOR, state } from '../../theme/meaning.js';
 import { labelsIn } from '../../theme/labels.js';
 import { alongRow, Lead, Onward } from '../../core/flow.jsx';
@@ -101,6 +101,7 @@ export function JsonTree(props) {
     walk(read(props.data), [], 0);
     return out;
   };
+  const taken = takes(LEFT_RIGHT);
   /** Opens or closes one node. @param {any[]} path @param {number} depth */
   const toggle = (path, depth) => {
     const id = jsonPathId(path);
@@ -156,6 +157,7 @@ export function JsonTree(props) {
           label={name}
           selected={() => /** @type {boolean} */ (open())}
           onPress={() => toggle(path, depth)}
+          {...taken}
           onKey={(/** @type {any} */ e) => {
             const k = alongRow(keyOf(e), () => e.currentTarget);
             if ((k === 'ArrowRight' && !$untrack(R, () => open())) || (k === 'ArrowLeft' && $untrack(R, () => open()))) {

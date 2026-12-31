@@ -8,7 +8,7 @@ import { pageColors } from '../../theme/resolve.js';
 import { $ui } from '../../theme/theme.jsx';
 import { pass } from './layout.jsx';
 import { flat, isPart } from '../data/parts.jsx';
-import { $controlled, keyOf } from '../overlays/shared.jsx';
+import { $controlled, keyOf, takes, UP_DOWN, LEFT_RIGHT, ENDS } from '../overlays/shared.jsx';
 import { boxOf, capture, insetsOf } from '../misc/tween.js';
 import { handOn } from '../ref.js';
 import { labelsIn } from '../../theme/labels.js';
@@ -186,6 +186,7 @@ export function Panes(props) {
     if (drag.at !== -1 && drag.last !== null) commit(drag.last);
     drag.at = -1;
   };
+  const taken = takes(() => `${vertical() ? UP_DOWN : LEFT_RIGHT} ${ENDS}`);
   const handle = (/** @type {number} */ i) => {
     const style = styled({}, (theme, scheme) => ({
       ...(vertical() ? { height: bar(), minHeight: bar(), width: '100%', cursor: 'row-resize', direction: 'column' } : { width: bar(), minWidth: bar(), height: '100%', cursor: 'col-resize', direction: 'row' }),
@@ -248,6 +249,7 @@ export function Panes(props) {
           const max = bounds()[i].max;
           return Number.isFinite(max) ? max : undefined;
         }}
+        {...taken}
         onKey={onKey}
         onPointerDown={(/** @type {any} */ e) => {
           if ((e?.button ?? 0) !== 0) return;

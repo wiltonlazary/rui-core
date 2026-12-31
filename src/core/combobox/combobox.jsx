@@ -13,7 +13,7 @@ import { fontBelow, pageColors, radiusOf, shadowOf, sized, variantColors } from 
 import { Panel, within } from '../overlays/popover.jsx';
 import { Modal } from '../overlays/modal.jsx';
 import { $fits } from '../../hooks/platform.js';
-import { keyOf, prevent, checkFigures, ActionRow, partOf, handled, answer, inWorker } from '../overlays/shared.jsx';
+import { keyOf, prevent, checkFigures, ActionRow, partOf, handled, answer, inWorker, takes, UP_DOWN } from '../overlays/shared.jsx';
 import { $combobox } from './store.js';
 import { Opener, Clear, sizeOf } from './field.jsx';
 import { optionPadOf } from '../inputs/shared.js';
@@ -153,6 +153,7 @@ export function ComboboxTrigger(props) {
       style={() => ({ ...read(props.style) })}
       onResize={() => c.pop.follow?.()}
       onPointerDown={inWorker() ? (/** @type {any} */ e) => void (c.pop.near = e) : undefined}
+      {...takes(() => read(c.root.keys) !== false && UP_DOWN)}
       onKey={(/** @type {any} */ e) => e !== c.pop.inside && c.keys(e, button())}
       onFocusOut={() => void (unseen() && c.store.close())}
     >

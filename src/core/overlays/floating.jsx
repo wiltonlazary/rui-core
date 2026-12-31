@@ -8,7 +8,7 @@ import { $ui } from '../../theme/theme.jsx';
 import { styled } from '../../theme/style.js';
 import { pageColors, radiusOf, shadowOf, spacing } from '../../theme/resolve.js';
 import { LAYERS } from '../../theme/layers.js';
-import { $controlled, $presence, timingOf, motionOf, moved, rectOf, roomOf, measurable, Close, keyOf, dismissOf, handled, keep, isKept } from './shared.jsx';
+import { $controlled, $presence, timingOf, motionOf, moved, rectOf, roomOf, measurable, Close, keyOf, dismissOf, handled, keep, isKept, takes, UP_DOWN, LEFT_RIGHT } from './shared.jsx';
 import { $tween, $nextFrame } from '../misc/tween.js';
 import { DECOR } from '../../theme/meaning.js';
 import { handOn } from '../ref.js';
@@ -457,6 +457,7 @@ export function FloaterGrip(props) {
       onPointerMove={ctx?.resize.move}
       onPointerUp={ctx?.resize.up}
       onPointerCancel={ctx?.resize.up}
+      {...takes(`${UP_DOWN} ${LEFT_RIGHT}`)}
       onKey={ctx?.resize.key}
     >
       {props.children ?? <Shape shapes={notches} style={() => ({ width: ui.theme().sizes.glyph.md, height: ui.theme().sizes.glyph.md })} />}

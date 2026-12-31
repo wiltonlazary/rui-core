@@ -14,7 +14,7 @@ import { $navValue } from './state.js';
 import { DECOR, flag, state as aria, $uid } from '../../theme/meaning.js';
 import { inShownOrder, placed } from '../shown.js';
 import { handOn } from '../ref.js';
-import { activeOf } from '../overlays/shared.jsx';
+import { activeOf, takes, UP_DOWN, LEFT_RIGHT, ENDS } from '../overlays/shared.jsx';
 import { alongRow, $flow } from '../flow.jsx';
 
 /**
@@ -305,6 +305,7 @@ export function TabsTab(props) {
       selected={active}
       tabIndex={() => (stop() ? 0 : -1)}
       onPress={onPress}
+      {...takes(() => `${vertical() ? UP_DOWN : LEFT_RIGHT} ${ENDS}`)}
       onKey={onKey}
       style={style}
     >

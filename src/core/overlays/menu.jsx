@@ -12,7 +12,7 @@ import { styled, pressLook } from '../../theme/style.js';
 import { pageColors, colorOf, radiusOf, shadowOf } from '../../theme/resolve.js';
 import { alpha } from '../../theme/colors.js';
 import { $popover, PopoverContext, PopoverTrigger, Panel } from './popover.jsx';
-import { $controlled, focus, keyOf, prevent, ActionRow, checkFigures, partOf, remote } from './shared.jsx';
+import { $controlled, focus, keyOf, prevent, ActionRow, checkFigures, partOf, remote, inWorker, takes, UP_DOWN, LEFT_RIGHT, ENDS } from './shared.jsx';
 import { DECOR, flag, marks, state } from '../../theme/meaning.js';
 import { $typeAhead } from '../misc/type-ahead.js';
 import { Chevron } from '../data/parts.jsx';
@@ -206,10 +206,12 @@ export function MenuPanel(props) {
     }
     props.onKey?.(e);
   };
+  // The arrows across it takes: in a bar both, to the neighbor menus; in a branch the one back.
+  const across = topOf(store).seat !== null ? ` ${LEFT_RIGHT}` : store.parent !== null ? ' key:ArrowLeft' : '';
   return (
     // While an app's menu is open, the browser's own never opens over it or its backdrop: a menu a right press opens
     // (ContextMenu) lies under the pointer before the browser's contextmenu event comes.
-    <Panel store={store} look={look} onKey={onKey} role="menu" aria-label={props['aria-label']} prevent="contextmenu" __scrolls>
+    <Panel store={store} look={look} onKey={onKey} role="menu" aria-label={props['aria-label']} prevent={inWorker() ? `contextmenu ${UP_DOWN} ${ENDS}${across}` : 'contextmenu'} __scrolls>
       {props.children}
     </Panel>
   );
@@ -297,6 +299,8 @@ export function MenuItem(props) {
       {...marks(props)}
       selected={props.selected}
       onPress={choose}
+      // a branch's item: the key that opens it, here and not on its wrapper, where the branch's panel lies in a worker
+      {...(props.__takes === undefined ? null : takes(props.__takes))}
       onKey={onKey}
       style={style}
     >
@@ -409,6 +413,7 @@ export function MenuBranch(props) {
             active={() => branch.isOpen()}
             itemRef={(/** @type {any} */ n) => branch.setTrigger(n)}
             onPress={open}
+            __takes="key:ArrowRight"
             onKey={onKey}
             end={props.end ?? <Chevron point="over" size={() => ui.theme().sizes.glyph.sm} color={() => pageColors(ui.theme(), ui.scheme()).quiet} />}
           >

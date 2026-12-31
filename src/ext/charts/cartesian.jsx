@@ -13,7 +13,7 @@ import { pageColors } from '../../theme/resolve.js';
 import { bandScale, pointScale, linearScale, valueAxis, num } from './scale.js';
 import { curvePoints, dashPattern, dashedLine, gradientFill, runs, stackSeries, splitAt } from './path.js';
 import { chartColors, tint, formatterOf, $chartWidth, Placed, Legend, Tip, beside, labelGap, charsWide, axisWide, QUARTER, pointIn, rootProps, ChartData, datasetOf, legendAt, LEGEND_AT, shiftTip, $chartPadding } from './shared.jsx';
-import { partOf } from '../../core/overlays/shared.jsx';
+import { partOf, takes, MOVES } from '../../core/overlays/shared.jsx';
 import { tables } from '../../own.js';
 
 /** @typedef {import('./path.js').Figure} Figure */
@@ -639,7 +639,7 @@ function cartesian(props, kind) {
   const style = styled(props, theme => ({ position: 'relative', width: '100%', height: theme.sizes.box.chart, direction: 'column' }));
   const legend = <Legend items={items} justify={() => legendAt(read(props.legend) ?? null, LEGEND_AT).justify} onActiveChange={key => $write(highlighted, key)} />;
   return (
-    <View {...rootProps(props, KINDS[kind])} {...(selecting ? { tabIndex: 0, onKey, onBlur: () => $write(active, -1) } : null)} ref={size.ref} onResize={size.onResize} style={style}>
+    <View {...rootProps(props, KINDS[kind])} {...(selecting ? { tabIndex: 0, ...takes(() => rows().length > 0 && ($read(active) >= 0 ? `${MOVES} key:Space` : MOVES)), onKey, onBlur: () => $write(active, -1) } : null)} ref={size.ref} onResize={size.onResize} style={style}>
       <Show when={() => legendShown() && !legendBottom()}>{legend}</Show>
       <View style={() => ({ position: 'relative', width: '100%', height: area(), shrink: 0 })}>
         <Shape shapes={() => $read(model).figures} style={() => ({ position: 'absolute', left: 0, top: 0, width: $read(model).width, height: $read(model).height })} />

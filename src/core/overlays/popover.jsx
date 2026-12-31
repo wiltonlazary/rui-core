@@ -15,7 +15,7 @@ import { styled } from '../../theme/style.js';
 import { pageColors, radiusOf, shadowOf, sized, tooltipColors } from '../../theme/resolve.js';
 import { $ui } from '../../theme/theme.jsx';
 import { LAYERS } from '../../theme/layers.js';
-import { Placed, Layer, Arrow, $controlled, $presence, timingOf, motionOf, $delay, moved, sideOf, focus, focusStill, STILL, keyOf, rectOf, partOf, dismissOf, handled, activeOf, measurable, $elsewhere, isKept, note, inWorker, overPage } from './shared.jsx';
+import { Placed, Layer, Arrow, $controlled, $presence, timingOf, motionOf, $delay, moved, sideOf, focus, focusStill, STILL, keyOf, rectOf, partOf, dismissOf, handled, activeOf, measurable, $elsewhere, isKept, note, inWorker, takes, UP_DOWN, overPage } from './shared.jsx';
 import { $nextFrame, bordersOf } from '../misc/tween.js';
 import { tables } from '../../own.js';
 import { TriggerMeaning, state as ariaState, $uid } from '../../theme/meaning.js';
@@ -342,6 +342,8 @@ export function PopoverTrigger(props) {
     }
   };
   const onKey = (/** @type {any} */ e) => keyed(e, false);
+  // ArrowDown opens it; open, a menu's trigger takes both.
+  const taken = takes(() => store.mode === 'click' && (!store.isOpen() ? 'key:ArrowDown' : store.arrow !== undefined && UP_DOWN));
   const hover = store.hovers ? { onPointerEnter: store.enter, onPointerLeave: store.leave } : null;
   const children = props.children;
   // What the control inside says of the layer: a menu (Menu.Trigger) and whether it is open, or
@@ -359,13 +361,13 @@ export function PopoverTrigger(props) {
   const focusing = { onFocusIn: store.focusIn, onFocusOut: store.focusOut };
   if (typeof children === 'function' && children.length >= 1) {
     return (
-      <View ref={store.setAnchor} style={() => ({ ...read(props.style) })} onResize={() => store.follow?.()} onPointerDown={store.mode === 'click' && inWorker() ? e => note(store, e) : undefined} {...focusing} {...hover}>
+      <View ref={store.setAnchor} style={() => ({ ...read(props.style) })} onResize={() => store.follow?.()} onPointerDown={store.mode === 'click' && inWorker() ? e => note(store, e) : undefined} {...taken} {...focusing} {...hover}>
         {children({ ...meaning, onPress: () => (store.mode === 'click' ? store.toggle() : undefined), onKey: (/** @type {any} */ e) => keyed(e, true), ref: store.setTrigger })}
       </View>
     );
   }
   return (
-    <View ref={store.setAnchor} style={() => ({ self: 'start', align: 'start', ...read(props.style) })} onResize={() => store.follow?.()} onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => (down = false)} onKey={onKey} {...focusing} {...hover}>
+    <View ref={store.setAnchor} style={() => ({ self: 'start', align: 'start', ...read(props.style) })} onResize={() => store.follow?.()} onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => (down = false)} {...taken} onKey={onKey} {...focusing} {...hover}>
       <TriggerMeaning value={meaning}>{children}</TriggerMeaning>
     </View>
   );

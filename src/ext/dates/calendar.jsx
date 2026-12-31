@@ -24,7 +24,7 @@ import { $settings, $dateValue, daySize, fontOf, cellStyle, TodayDot } from './s
 import { DECOR, flag, state as aria } from '../../theme/meaning.js';
 import { alongRow } from '../../core/flow.jsx';
 import { parentOf } from '../../core/shown.js';
-import { remote } from '../../core/overlays/shared.jsx';
+import { remote, takes, MOVES, LEFT_RIGHT, ENDS } from '../../core/overlays/shared.jsx';
 
 /** @typedef {import('./arith.js').CalendarView} CalendarView */
 /** @typedef {import('./shared.jsx').CellState} CellState */
@@ -286,6 +286,7 @@ export function Calendar(props) {
     if (k === 'PageDown') return [l === 'year' ? addYears(d, 1) : addYears(d, 10), 1];
     return null;
   };
+  const taken = takes(() => !still() && `${MOVES} key:PageUp key:PageDown`);
   /** A control's key handler. @param {CalendarView} l @param {() => string} date @param {() => void} press */
   const keysOf = (l, date, press) => (/** @type {any} */ e) => {
     if (still()) return;
@@ -349,6 +350,7 @@ export function Calendar(props) {
           aria-current={() => (date() === settings.today() ? 'date' : undefined)}
           selected={() => state().selected === true}
           onPress={press}
+          {...taken}
           onKey={keysOf('month', date, press)}
           onPointerEnter={() => extra().onPointerEnter?.()}
           style={controlOf(state, size_, size_, extra)}
@@ -453,6 +455,7 @@ export function Calendar(props) {
         aria-disabled={flag(() => state().disabled === true)}
         selected={() => state().selected === true}
         onPress={press}
+        {...taken}
         onKey={keysOf(cell.view, date, press)}
         onPointerEnter={() => extra().onPointerEnter?.()}
         style={controlOf(state, listWidth, listHeight, extra)}
@@ -791,6 +794,7 @@ export function DayStrip(props) {
     if (node !== null) node.focus?.();
     else $after(R, () => cells.find('month', d)?.focus?.());
   };
+  const taken = takes(`${LEFT_RIGHT} ${ENDS}`);
   const Day = (/** @type {() => string} */ date) => {
     const extra = () => /** @type {ControlProps} */ (props.dayOf?.(date()) ?? {});
     const state = () =>
@@ -836,6 +840,7 @@ export function DayStrip(props) {
         datetime={date}
         selected={() => state().selected === true}
         onPress={press}
+        {...taken}
         onKey={keys}
         style={style}
       >

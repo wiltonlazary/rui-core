@@ -9,7 +9,7 @@ import { styled } from '../../theme/style.js';
 import { pageColors, shadowOf, sized } from '../../theme/resolve.js';
 import { MOTION } from '../../theme/motion.js';
 import { pass } from '../../core/layout/layout.jsx';
-import { $controlled, keyOf, prevent, handled, activeOf, focus } from '../../core/overlays/shared.jsx';
+import { $controlled, keyOf, prevent, handled, activeOf, focus, takes, UP_DOWN, LEFT_RIGHT, ENDS } from '../../core/overlays/shared.jsx';
 import { $follow } from '../../core/misc/tween.js';
 import { $list } from '../../hooks/collections.js';
 import { handOn } from '../../core/ref.js';
@@ -447,6 +447,7 @@ function SortableHandle(props) {
       onPointerMove={(/** @type {any} */ e) => live && api.track(e)}
       onPointerUp={(/** @type {any} */ e) => live && api.up(e)}
       onPointerCancel={(/** @type {any} */ e) => live && api.cancel(e)}
+      {...takes(() => held() && api?.move()?.keys === true && `${api.vertical() ? UP_DOWN : LEFT_RIGHT} ${ENDS}`)}
       onKey={(/** @type {any} */ e) => {
         if (live && !off()) api.key(row, e);
         props.onKey?.(e);

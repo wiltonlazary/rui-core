@@ -23,7 +23,7 @@ import { Clock } from '../../theme/motion.js';
 import { $ui } from '../../theme/theme.jsx';
 import { $breakpoints } from '../../theme/breakpoints.js';
 import { IconButton, BackIcon, ForwardIcon } from '../../core/buttons/index.js';
-import { $controlled } from '../../core/overlays/shared.jsx';
+import { $controlled, takes, UP_DOWN, LEFT_RIGHT } from '../../core/overlays/shared.jsx';
 import { parts } from '../../core/data/parts.jsx';
 import { $tween, boxOf, capture } from '../../core/misc/tween.js';
 import { stopsOf, nearest, shiftOf, wrap, sizeOf } from './stops.js';
@@ -554,6 +554,7 @@ export function Carousel(props) {
         onPointerCancel={onPointerUp}
         onPointerEnter={() => (hovered = true)}
         onPointerLeave={() => (hovered = false)}
+        {...takes(() => read(props.keys) !== false && (vertical() ? UP_DOWN : LEFT_RIGHT))}
         onKey={onKey}
       >
         {flow.probe()}

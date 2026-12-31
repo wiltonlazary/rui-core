@@ -5,7 +5,7 @@ import { View, Label, Action, Edit, Shape, For, Show, read, $active, $signal, $m
 import { styled, pressLook } from '../../theme/style.js';
 import { $ui } from '../../theme/theme.jsx';
 import { pageColors } from '../../theme/resolve.js';
-import { $controlled, keyOf, prevent, checkFigures, ActionRow, handled, keep, answer, isAnswered } from '../overlays/shared.jsx';
+import { $controlled, keyOf, prevent, checkFigures, ActionRow, handled, keep, answer, isAnswered, takes, UP_DOWN, LEFT_RIGHT } from '../overlays/shared.jsx';
 import { $combobox } from './store.js';
 import { Combobox, ComboboxTrigger, ComboboxPanel, ComboboxNoMatch, optionLook } from './combobox.jsx';
 import { FieldBox, Outer, Opener, Clear, editStyle, $focused, comboOf, boxPress, editPress, boxOfField } from './field.jsx';
@@ -354,6 +354,7 @@ export function TreeSelect(props) {
                 onPress={() => !isAnswered(store) && !locked() && store.toggle()}
                 // its pointerdown is its own: the box's opens the panel, whose backdrop would take the press it toggles with
                 onPointerDown={keep}
+                {...takes(() => !locked() && (store.isOpen() ? `${UP_DOWN} ${LEFT_RIGHT}` : 'key:ArrowDown'))}
                 onKey={onKey}
                 onFocus={focused.onFocus}
                 onBlur={focused.onBlur}

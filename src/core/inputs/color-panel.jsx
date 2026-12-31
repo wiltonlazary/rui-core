@@ -7,6 +7,7 @@ import { radiusOf } from '../../theme/resolve.js';
 import { $ui } from '../../theme/theme.jsx';
 import { clamp } from './shared.js';
 import { drag, thumb, ramp, solid, formatColor, parseColor } from './color.jsx';
+import { takes, MOVES } from '../overlays/shared.jsx';
 import { labelsIn } from '../../theme/labels.js';
 
 /** @typedef {import('./color.jsx').HSVA} HSVA */
@@ -80,7 +81,7 @@ export function saturationPanel({ color, onPick, thumb: side, height }) {
     const half = side() / 2;
     return { left: `${c.s}%`, top: `${100 - c.v}%`, margin: [-half, 0, 0, -half] };
   };
-  const meaning = { 'aria-valuenow': () => Math.round(color().s), 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuetext': () => panelText(color()) };
+  const meaning = { 'aria-valuenow': () => Math.round(color().s), 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuetext': () => panelText(color()), ...takes(`${MOVES} key:PageUp key:PageDown`) };
   return (
     <View ref={d.ref} style={look} onPointerDown={d.down} onPointerMove={d.move} onPointerUp={d.up} onPointerCancel={d.cancel}>
       <View style={shade} />

@@ -6,7 +6,7 @@ import { View, Label, Action, Edit, read, $active, $signal, $memo, $read, $write
 import { styled, pressLook } from '../../theme/style.js';
 import { $ui } from '../../theme/theme.jsx';
 import { pageColors, sized } from '../../theme/resolve.js';
-import { $controlled, keep, isKept, note, isAnswered } from '../overlays/shared.jsx';
+import { $controlled, keep, isKept, note, isAnswered, takes, UP_DOWN } from '../overlays/shared.jsx';
 import { $combobox } from './store.js';
 import { Combobox, ComboboxTrigger, ComboboxPanel, ComboboxFilter, OptionsList, $comboboxContext, $boxed, $unseen } from './combobox.jsx';
 import { FieldBox, Outer, Opener, Clear, editStyle, sizeOf, $focused, comboOf, showing, boxPress, editPress } from './field.jsx';
@@ -413,6 +413,7 @@ function PickerTrigger(props) {
       }}
       onPointerCancel={() => (down = tapped = false)}
       onFocusOut={() => void (unseen() && c.store.close())}
+      {...takes(() => read(c.root.keys) !== false && UP_DOWN)}
       onKey={(/** @type {any} */ e) => {
         if (e === c.pop.inside) return;
         c.store.setTrigger(e?.target ?? null);

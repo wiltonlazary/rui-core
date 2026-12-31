@@ -673,6 +673,11 @@ focus: a ScrollBox at -1 is a skip link's target, focused by its ref's
   close it and open it again in one press: make it the trigger, or give
   `dismiss={{ outside: false }}`. A Modal and a Drawer keep their backdrop,
   which closes them.
+- In worker mode the arrows, Home, End, PageUp, PageDown and Space a
+  component takes scroll no page, as elsewhere: each part names its own in
+  `prevent` (ren-core's `key:ArrowDown`), which the main thread cancels. A
+  handler of yours names the keys it takes the same way:
+  `<View tabIndex={0} prevent="key:ArrowDown" onKey={…}>`.
 - Hooks are rrx-core operations (`$open`, …).
 
 ## Tests

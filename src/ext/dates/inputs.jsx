@@ -18,7 +18,7 @@ import { $dateValue, $settings } from './shared.jsx';
 import { flag, state } from '../../theme/meaning.js';
 import { DatePanel, MonthPanel, YearPanel } from './calendar.jsx';
 import { TimeInput } from './time.jsx';
-import { handled, composing } from '../../core/overlays/shared.jsx';
+import { handled, composing, takes } from '../../core/overlays/shared.jsx';
 import { labelsIn } from '../../theme/labels.js';
 
 /**
@@ -130,6 +130,7 @@ function field(props, o) {
         onPress={() => {
           if (!disabled()) $write(o.open, true);
         }}
+        {...takes(() => !disabled() && 'key:ArrowDown')}
         onKey={(/** @type {any} */ e) => {
           if (e.key !== 'ArrowDown' || disabled()) return;
           e.preventDefault?.();

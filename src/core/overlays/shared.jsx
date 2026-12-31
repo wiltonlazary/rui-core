@@ -320,6 +320,21 @@ export const remote = e => e != null && e.target === e;
 /** Whether what is built runs in a worker: its handlers that only mark a worker's events are left out elsewhere, as a canvas gives a touch to what hears it. */
 export const inWorker = () => $lookup(Runtime).runtime === 'worker';
 
+/** The keys along a column, along a row, to its ends, and all of them, as `prevent` names them. */
+export const UP_DOWN = 'key:ArrowUp key:ArrowDown';
+export const LEFT_RIGHT = 'key:ArrowLeft key:ArrowRight';
+export const ENDS = 'key:Home key:End';
+export const MOVES = `${UP_DOWN} ${LEFT_RIGHT} ${ENDS}`;
+
+/**
+ * The scrolling keys a part's `onKey` takes, to spread beside it: in a
+ * worker, where the handler prevents nothing, its `prevent` names them, so
+ * the main thread keeps the page where it is. Nothing elsewhere: the
+ * handler prevents each as it takes it.
+ * @param {string | (() => string | false)} keys false while it takes none
+ */
+export const takes = keys => (inWorker() ? { prevent: keys } : null);
+
 /**
  * What a panel with no backdrop goes by: the last press on its trigger, in
  * whose wrapper it lies (`near`), and the last event in it (`inside`).

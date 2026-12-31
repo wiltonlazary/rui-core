@@ -10,7 +10,7 @@ import { state } from '../../theme/meaning.js';
 import { $typeAhead } from '../misc/type-ahead.js';
 import { Menu, MenuPanel, MenubarContext, $menu } from './menu.jsx';
 import { PopoverTrigger } from './popover.jsx';
-import { $controlled, focus, keyOf, prevent, handled, remote } from './shared.jsx';
+import { $controlled, focus, keyOf, prevent, handled, remote, takes, MOVES } from './shared.jsx';
 import { $nextFrame } from '../misc/tween.js';
 import { inShownOrder } from '../shown.js';
 import { pass } from '../layout/layout.jsx';
@@ -261,6 +261,7 @@ export function MenubarTrigger(props) {
           aria-expanded={state(store.isOpen)}
           style={style}
           onPress={() => bar.press(entry)}
+          {...takes(MOVES)}
           onKey={(/** @type {any} */ e) => bar.key(entry, e)}
           onPointerEnter={() => bar.hover(entry)}
         />

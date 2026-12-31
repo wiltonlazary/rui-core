@@ -16,6 +16,7 @@ import { DECOR, flag } from '../../theme/meaning.js';
 import { $fieldName, $nameOf } from './field.jsx';
 import { handOn } from '../ref.js';
 import { insetsOf } from '../misc/tween.js';
+import { takes, MOVES } from '../overlays/shared.jsx';
 import { labelsIn } from '../../theme/labels.js';
 import { alongRow, mirrored } from '../flow.jsx';
 
@@ -164,6 +165,7 @@ export function track(props, m) {
       </View>
     );
   };
+  const taken = takes(() => !disabled() && MOVES);
   const thumb = (/** @type {number} */ i) => {
     /** @returns {Record<string, any>} */
     const look = () => {
@@ -228,6 +230,7 @@ export function track(props, m) {
           aria-valuemax={s.max}
           aria-valuetext={() => (typeof props.format === 'function' ? String(props.format(m.values()[i] ?? s.min())) : undefined)}
           aria-disabled={flag(disabled)}
+          {...taken}
           onKey={onKey}
           onFocus={() => $write(focused, i)}
           onBlur={() => $write(focused, -1)}
@@ -455,6 +458,7 @@ export function AngleSlider(props) {
         $write(dragging, false);
         set(model.get(), true);
       }}
+      {...takes(() => !disabled() && MOVES)}
       onKey={(/** @type {any} */ e) => {
         if (disabled()) return;
         const step = stepOf(read(props.step));
@@ -574,6 +578,7 @@ export function Rating(props) {
       onPointerMove={(/** @type {any} */ e) => !frozen() && preview(valueAt(e))}
       onPointerLeave={() => !frozen() && preview(null)}
       onPointerCancel={() => !frozen() && preview(null)}
+      {...takes(() => !frozen() && MOVES)}
       onKey={(/** @type {any} */ e) => {
         if (frozen()) return;
         const d = divisions();

@@ -6,7 +6,7 @@ import { View, Label, Action, Edit, Shape, For, Show, read, $active, $signal, $m
 import { styled, pressLook } from '../../theme/style.js';
 import { $ui } from '../../theme/theme.jsx';
 import { fontBelow, pageColors } from '../../theme/resolve.js';
-import { $controlled, keyOf, prevent, partOf, chevronFigures, ActionRow, handled, keep, answer, isAnswered } from '../overlays/shared.jsx';
+import { $controlled, keyOf, prevent, partOf, chevronFigures, ActionRow, handled, keep, answer, isAnswered, takes, UP_DOWN, MOVES } from '../overlays/shared.jsx';
 import { DECOR, flag, state, $uid } from '../../theme/meaning.js';
 import { $combobox } from './store.js';
 import { Combobox, ComboboxTrigger, ComboboxPanel, ComboboxNoMatch, OptionCheck, optionLook } from './combobox.jsx';
@@ -525,6 +525,7 @@ export function Cascader(props) {
       onPress={() => !isAnswered(store) && !locked() && store.toggle()}
       // its pointerdown is its own: the box's opens the panel, whose backdrop would take the press it toggles with
       onPointerDown={keep}
+      {...takes(() => !locked() && (!store.isOpen() ? 'key:ArrowDown' : flat() ? UP_DOWN : MOVES))}
       onKey={onKey}
       onFocus={focused.onFocus}
       onBlur={focused.onBlur}

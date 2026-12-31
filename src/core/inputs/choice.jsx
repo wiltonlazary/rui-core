@@ -14,7 +14,7 @@ import { $value, sizeOf, errorColor, checkShape, dashShape, markOn, noteLook, op
 import { Field, invalidOf, $nameOf, $fieldName } from './field.jsx';
 import { chipGroupApi } from './chip-group.js';
 import { DECOR, flag, named } from '../../theme/meaning.js';
-import { activeOf } from '../overlays/shared.jsx';
+import { activeOf, takes, MOVES } from '../overlays/shared.jsx';
 import { alongRow, Lead } from '../flow.jsx';
 
 /** A radio's dot: `theme.ratios.mark` of its box. @param {import('../../theme/theme.jsx').RuiThemeValue} theme @param {number} box */
@@ -790,7 +790,7 @@ export function SegmentedControl(props) {
     );
   };
   return (
-    <View ref={props.ref} role="radiogroup" {...$nameOf(props, props['aria-label'])} style={root}>
+    <View ref={props.ref} role="radiogroup" {...$nameOf(props, props['aria-label'])} {...takes(MOVES)} style={root}>
       <View style={() => ({ direction: vertical() ? 'column' : 'row', grow: 1 })}>
         <View {...DECOR} hidden={() => found() < 0} style={() => ({ position: 'absolute', inset: 0, direction: vertical() ? 'column' : 'row' })}>
           <View style={before} />

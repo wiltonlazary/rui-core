@@ -11,6 +11,7 @@ import { RowChevron, DotsIcon } from '../buttons/icons.jsx';
 import { $navValue } from './state.js';
 import { pageItems } from '../../hooks/state.js';
 import { DECOR, flag } from '../../theme/meaning.js';
+import { takes, LEFT_RIGHT, ENDS } from '../overlays/shared.jsx';
 import { labelsIn } from '../../theme/labels.js';
 import { alongRow } from '../flow.jsx';
 
@@ -102,7 +103,7 @@ export function Pagination(props) {
   const last = () => current() >= total();
   return (
     <Show when={() => !(read(props.single) === false && total() <= 1)}>
-      <View role="navigation" aria-label={() => labelsIn().pagination} {...pass(props)} onKey={keys} style={style}>
+      <View role="navigation" aria-label={() => labelsIn().pagination} {...pass(props)} {...takes(`${LEFT_RIGHT} ${ENDS}`)} onKey={keys} style={style}>
         {read(props.edges) ? arrow(() => labelsIn().firstPage, 90, true, () => 1, first) : null}
         {read(props.controls) === false ? null : arrow(() => labelsIn().previousPage, 90, false, () => current() - 1, first)}
         <For by="position" each={items}>

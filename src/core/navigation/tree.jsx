@@ -15,6 +15,7 @@ import { $follow } from '../misc/tween.js';
 import { MOTION } from '../../theme/motion.js';
 import { textual } from '../feedback/feedback.jsx';
 import { DECOR, state } from '../../theme/meaning.js';
+import { takes, MOVES } from '../overlays/shared.jsx';
 import { alongRow, Lead } from '../flow.jsx';
 
 /**
@@ -152,6 +153,7 @@ export function Tree(props) {
   const focus = (/** @type {string | null | undefined} */ value) => {
     if (value != null) nodes.get(value)?.focus?.();
   };
+  const taken = takes(MOVES);
   /** @param {TreeItem} item @param {number} depth */
   const row = (item, depth) => {
     const kids = item.children !== undefined && item.children.length > 0;
@@ -232,6 +234,7 @@ export function Tree(props) {
           label={textual(item.label) ? undefined : item.value}
           selected={selected}
           onPress={onPress}
+          {...taken}
           onKey={onKey}
           style={/** @type {any} */ (style)}
         >
