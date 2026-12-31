@@ -8,13 +8,6 @@
   with the probes left where they were; measured at ren-dom 3508535). A Lead
   after the field (`src/core/flow.jsx`) says the same side without
   measuring, once a press on it reaches the field.
-- **With a canvas's layout in a worker, a tooltip at the pointer is a frame
-  off after a resize.** Where it reaches left (right to left, a centered one
-  too) it stands from the right edge of its layer, whose new size comes only
-  with the worker's answer: one frame at the old width, at the first hover
-  after the canvas changed width or as it changes under an open one
-  (`TooltipFollow` in `src/core/overlays/popover.jsx`). Laid out in the
-  page's own thread, it is right before the browser shows it.
 - **A sheet opened last may lie under what was there.** The layers go by
   kind (`src/theme/layers.js`), not by what opened what: a Modal opened from
   the second of two stacked ones (`$modals().ask()`, a Launcher) lies under

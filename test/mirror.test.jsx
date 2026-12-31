@@ -23,6 +23,7 @@ import { Notifications, $notifications } from 'rui-core/notifications';
 import { LoadBar, $loadBar } from 'rui-core/load-bar';
 import { Launcher, $launcher } from 'rui-core/launcher';
 import { Dropzone } from 'rui-core/dropzone';
+import { Document, render, remoteLayout, serveLayout } from 'ren-canv';
 import { PROBES } from '../src/core/shown.js';
 import { onDom, onSkia } from './harness.jsx';
 import { primitives } from './more-harness.jsx';
@@ -494,6 +495,49 @@ describe('an open panel takes the dir it is opened under', () => {
     }
   });
 
+  it('Tooltip.Follow stays at the pointer in every frame as the canvas changes width, its layout in a worker', { timeout: 30000 }, async t => {
+    for (const [dir, at] of /** @type {['ltr' | 'rtl', string][]} */ ([['rtl', 'bottom-end'], ['rtl', 'bottom'], ['ltr', 'left'], ['ltr', 'bottom-end']])) {
+      const channel = new MessageChannel();
+      const stop = serveLayout(channel.port2);
+      const layout = remoteLayout(channel.port1);
+      const font = { width: (/** @type {string} */ text, /** @type {number} */ size) => (text.length * size) / 2, metrics: (/** @type {number} */ size) => ({ ascent: size * 0.8, descent: size * 0.2 }), close() {} };
+      const doc = /** @type {any} */ (new Document(font, { width: W, height: 300, layout }));
+      const close = render(() => <Clock value={manualClock()}><Rui><View dir={dir}><Tooltip.Follow at={at} label="tip" offset={0}><View style={{ width: W, height: 200 }} /></Tooltip.Follow></View></Rui></Clock>, doc);
+      let done = () => {
+        close();
+        doc.close();
+        layout.close();
+        stop();
+        channel.port1.close();
+      };
+      t.after(() => done());
+      /** The tip's edges along the row in each frame painted. @type {number[][]} */
+      const frames = [];
+      const settled = async () => {
+        while (doc.boxes.engine.busy || doc.damage) await new Promise(resolve => (doc.framed = resolve));
+      };
+      const tip = () => primitives({ skia: { present() {}, root: doc.overlay } }).findLast(i => i.get?.('role') === 'tooltip');
+      await settled();
+      const x = dir === 'rtl' ? W - 60 : 60;
+      doc.move(x, 50);
+      await settled();
+      for (const width of [300, W]) {
+        doc.resize(width, 300);
+        doc.present();
+        while (doc.boxes.engine.busy || doc.damage) {
+          await new Promise(resolve => (doc.framed = resolve));
+          const b = tip()?.getBoundingClientRect();
+          if (b != null) frames.push([b.x, b.x + b.width]);
+        }
+      }
+      const edge = (/** @type {number[]} */ [a, b]) => (at === 'bottom' ? (a + b) / 2 : at === 'left' || dir === 'rtl' ? b : a);
+      assert.ok(frames.length >= 2, 'painted at each width');
+      for (const f of frames) assert.ok(Math.abs(edge(f) - x) <= 1, `${dir} ${at}: ${f} in one of ${JSON.stringify(frames)}, the pointer at ${x}`);
+      done();
+      done = () => {};
+    }
+  });
+
   it('Tooltip.Follow reaches toward the end of its row from the pointer, and wraps in the room there', () => {
     /** @type {Record<string, () => any>} */
     const LABELS = { 'a word': () => 'tip', 'a row': pairOf, 'a text that wraps': () => <Text size="xs">A label of more than one line beside a pointer near either end of the page, and of one in none of them at all.</Text> };
@@ -507,7 +551,7 @@ describe('an open panel takes the dir it is opened under', () => {
             const s = open(dir, () => <Tooltip.Follow at={at} label={of()}><View style={{ width: W, height: 300 }} /></Tooltip.Follow>);
             s.skia.move(beside || dir === 'ltr' ? from : W - from, 150);
             s.settle();
-            const tip = s.skia.overlay.last;
+            const tip = s.skia.overlay.last.first;
             const boxes = [tip, ...(label === 'a row' ? [tip.first.first, tip.first.last] : [])].map(i => i.getBoundingClientRect());
             s.dispose();
             return boxes;

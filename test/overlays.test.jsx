@@ -1982,7 +1982,7 @@ describe('HoverCard and Tooltip', () => {
     assert.equal(d.text(), 'Save Area Here');
     const here = s.box(s.find('Here').parent);
     assert.deepEqual([Math.round(here.x), Math.round(here.y)], [Math.round(area.x + 30), Math.round(area.y + 32)], 'below the pointer by 12, reaching toward the end');
-    const follow = styledBy(d.find('Here'), 'left');
+    const follow = styledBy(d.find('Here'), 'z-index');
     assert.deepEqual([css(follow).left, css(follow).top], ['130px', '162px']);
     dispose();
   });
@@ -3254,8 +3254,8 @@ describe('Tooltip.Follow sits beside the pointer', () => {
       flush();
       enter();
       flush();
-      const tip = css(styledBy(d.find('Here'), 'top'));
-      assert.deepEqual([tip.left, tip.top, tip.right || ''], [left, top, ''], `${at ?? 'bottom-end'}: from the layer's corner to the pointer`);
+      const tip = css(styledBy(d.find('Here'), 'z-index'));
+      assert.deepEqual([tip.left, tip.top], [left, top], `${at ?? 'bottom-end'}: from the layer's corner to the pointer`);
       dispose();
     }
   });

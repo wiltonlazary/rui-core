@@ -672,6 +672,7 @@ export function TooltipFollow(props) {
   const room = $signal(R, /** @type {import('./collide.js').Box | null} */ (null));
   /** @type {any} */
   let layer = null;
+  const ui = $ui();
   const flow = $flow();
   const measure = () => {
     const box = rectOf(layer);
@@ -686,8 +687,9 @@ export function TooltipFollow(props) {
     layer = null;
     $write(at, null);
   };
-  const look = styled({}, (theme, scheme) => {
-    const c = tooltipColors(theme, scheme, read(props.color));
+  /** Its near edge at the pointer, in the layer: its place, how it is moved by its own size, and whether it stands by its right edge. */
+  const place = () => {
+    const theme = ui.theme();
     const p = $read(at) ?? { x: 0, y: 0 };
     const box = $read(room);
     const off = read(props.offset) ?? theme.sizes.box.follow;
@@ -701,17 +703,27 @@ export function TooltipFollow(props) {
     const reach = side === 'left' ? -1 : side === 'right' ? 1 : align === 'center' ? 0 : (align === 'end') !== rtl ? 1 : -1;
     const x = p.x - (box?.x ?? 0) + (beside ? reach * off : 0);
     const y = p.y - (box?.y ?? 0) + (side === 'top' ? -off : side === 'bottom' ? off : 0);
-    // A label that wraps is as wide as the room from the edge it is placed by: its right one where it reaches
-    // left (once the layer is measured, and has a width; else moved there by its own size), the start of the row where it is centered.
-    const byRight = box !== null && box.width > 0 && (reach < 0 || (reach === 0 && rtl));
+    // In a layer without a size (a widget's, whose host is fixed around a Pin) it stands by its left, moved by its own width: there is no room to its right edge.
+    const byRight = !(box !== null && box.width === 0) && (reach < 0 || (reach === 0 && rtl));
     const back = reach === 0 ? 50 : reach < 0 && !byRight ? 100 : 0;
     const up = side === 'top' ? '-100%' : side === 'bottom' || align === 'end' ? '0%' : align === 'center' ? '-50%' : '-100%';
+    return { x, y, byRight, move: /** @type {[string, string]} */ ([`${byRight ? back : -back}%`, up]) };
+  };
+  // A label that wraps is as wide as the room from the edge it is placed by: its right one where it reaches left, the
+  // start of the row where it is centered. That room is a box from the layer's left to the pointer, or from it to the
+  // layer's right, laid out with the layer: as the layer changes width, no measure of it is awaited.
+  const holder = () => {
+    const { x, y, byRight } = place();
+    return { position: /** @type {const} */ ('absolute'), top: y, height: 0, ...(byRight ? { left: Math.min(0, x), width: Math.max(0, x) } : { left: x, right: 0 }), zIndex: read(props.layer) ?? LAYERS.tip };
+  };
+  const look = styled({}, (theme, scheme) => {
+    const c = tooltipColors(theme, scheme, read(props.color));
+    const { byRight, move } = place();
     return {
       position: 'absolute',
-      ...(byRight ? { right: box.width - x } : { left: x }),
-      top: y,
-      translate: [`${byRight ? back : -back}%`, up],
-      zIndex: read(props.layer) ?? LAYERS.tip,
+      [byRight ? 'right' : 'left']: 0,
+      top: 0,
+      translate: move,
       background: c.background,
       color: c.text,
       radius: radiusOf(theme, read(props.radius) ?? 'sm'),
@@ -725,8 +737,10 @@ export function TooltipFollow(props) {
       <Show when={() => $read(at) !== null}>
         <Over flow={flow}>
           <View ref={(/** @type {any} */ n) => (layer = n)} onResize={measure} style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} />
-          <View role="tooltip" dir={flow.dir} style={look}>
-            {typeof props.label === 'object' ? props.label : <Label text={props.label} />}
+          <View style={holder}>
+            <View role="tooltip" dir={flow.dir} style={look}>
+              {typeof props.label === 'object' ? props.label : <Label text={props.label} />}
+            </View>
           </View>
         </Over>
       </Show>
