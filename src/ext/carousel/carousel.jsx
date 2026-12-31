@@ -15,7 +15,7 @@
 // A loop moves each slide by whole periods (a relative inset) so the ones
 // leaving on one side come back on the other.
 
-import { View, $context, $lookup, $active, $signal, $read, $write, $batch, $owner, $cleanup, $untrack, $watch, read } from 'ren-core';
+import { View, $context, $lookup, $active, $signal, $memo, $read, $write, $batch, $owner, $cleanup, $untrack, $watch, read } from 'ren-core';
 import { styled } from '../../theme/style.js';
 import { MOTION, durationOf } from '../../theme/motion.js';
 import { spacing, shadowOf } from '../../theme/resolve.js';
@@ -495,6 +495,7 @@ export function Carousel(props) {
     );
   };
   const indicators = () => {
+    const stops = $memo(R, () => geometry().stops.length);
     const v = vertical();
     const bar = styled({}, theme => ({
       position: 'absolute',
@@ -507,7 +508,7 @@ export function Carousel(props) {
     return (
       <View style={bar}>
         {() => {
-          const n = geometry().stops.length;
+          const n = $read(stops);
           return Array.from({ length: n }, (_, i) => (
             <IconButton
               variant="inverse"

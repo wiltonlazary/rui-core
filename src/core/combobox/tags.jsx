@@ -243,7 +243,8 @@ export function MultiSelect(props) {
   const focused = $focused();
   const right = () => (props.end !== undefined ? props.end : read(props.clearable) === true && value.get().length > 0 && !locked() ? <Clear onPress={() => value.set([])} /> : <Opener />);
   // in a lightbox: a filter while the list is long and searching is on
-  const filtered = () => boxed.on() && read(props.searchable) !== false && long(ui, $read(data));
+  const filter = $memo(R, () => boxed.on() && read(props.searchable) !== false && long(ui, $read(data)));
+  const filtered = () => $read(filter);
   return (
     <Outer {...props}>
       <Combobox store={store} onPick={choose} {...comboboxOf(props)} boxed={boxed.on} title={titleOf(props)} keys={() => !locked() && read(props.keys) !== false}>

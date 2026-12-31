@@ -275,7 +275,8 @@ export function Excerpt(props) {
     if ($untrack(R, expanded) || $untrack(R, () => $read(moving)) || $untrack(R, () => $read(full)) === 0) return;
     height.to(Math.min(cut, $untrack(R, () => $read(full))), 0);
   });
-  const overflows = () => $read(full) > max();
+  const over = $memo(R, () => $read(full) > max());
+  const overflows = () => $read(over);
   /** Opens or closes it, if it is not so already. @param {boolean} next */
   const set = next => {
     if ($untrack(R, expanded) === next) return;

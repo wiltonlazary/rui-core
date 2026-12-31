@@ -7,7 +7,7 @@
 // saturation panel white to the hue with clear to black over it. The
 // checkerboard behind an alpha is two rows of squares.
 
-import { View, Action, $signal, $read, $write, $watch, $active, $untrack, read } from 'ren-core';
+import { View, Action, $signal, $memo, $read, $write, $watch, $active, $untrack, read } from 'ren-core';
 import { styled, pressLook } from '../../theme/style.js';
 import { radiusOf, colorOf, shadowOf } from '../../theme/resolve.js';
 import { $ui } from '../../theme/theme.jsx';
@@ -405,8 +405,10 @@ export function ColorPicker(props) {
   const list = () => /** @type {string[]} */ (read(props.swatches) ?? []);
   const spectrum = () => [saturationPanel({ color: () => $read(color), onPick: emit, thumb: t, height: () => dims().h }), sliders];
   // Collapsed, the swatches lead and the spectrum shows on a press of More colors.
-  const lead = () => read(props.picker) === 'collapsed' && list().length > 0;
-  const more = $signal($active(), false);
+  const R = $active();
+  const leads = $memo(R, () => read(props.picker) === 'collapsed' && list().length > 0);
+  const lead = () => $read(leads);
+  const more = $signal(R, false);
   const control = styled({}, (theme, scheme) => ({
     self: 'start',
     background: 'transparent',

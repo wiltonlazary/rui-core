@@ -1,7 +1,7 @@
 // Miscellaneous: Divider, VisuallyHidden, ScrollBox (and its Fit),
 // ScrollRow and Marquee, on View, Label and Scroll.
 
-import { View, Label, Scroll, Shape, read, $active, $signal, $read, $write, $watch, $untrack, $lookup, $surface } from 'ren-core';
+import { View, Label, Scroll, Shape, read, $active, $signal, $memo, $read, $write, $watch, $untrack, $lookup, $surface } from 'ren-core';
 import { styled, Nowrap, pressLook } from '../../theme/style.js';
 import { pageColors, spacing, colorOf, sized } from '../../theme/resolve.js';
 import { alpha } from '../../theme/colors.js';
@@ -357,7 +357,8 @@ export function ScrollRow(props) {
   };
   const ink = styled({}, (theme, scheme) => ({ color: pageColors(theme, scheme).text }));
   const control = (/** @type {number} */ side) => {
-    const shown = () => (side < 0 ? $read(at) > 0.5 : $read(at) < $read(max) - 0.5);
+    // The one control while it shows, as the strip scrolls under it.
+    const shown = $memo(R, () => (side < 0 ? $read(at) > 0.5 : $read(at) < $read(max) - 0.5));
     const style = styled({}, (theme, scheme) => ({
       position: 'absolute',
       top: 0,
@@ -372,7 +373,7 @@ export function ScrollRow(props) {
     }));
     const icon = side < 0 ? props.previousIcon : props.nextIcon;
     return () =>
-      shown() ? (
+      $read(shown) ? (
         <View {...{ label: () => (side < 0 ? labelsIn().scrollBack : labelsIn().scrollForward) }} onPress={() => step(side)} style={style}>
           {icon ?? <Arrow side={() => (flow.rtl() ? -side : side)} size={() => size() * ui.theme().ratios.icon} color={() => String(ink().color)} />}
         </View>

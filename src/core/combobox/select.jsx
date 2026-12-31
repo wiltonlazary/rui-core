@@ -89,7 +89,8 @@ export function Select(props) {
   const searchable = () => read(props.searchable) === true;
   // typed in the field; in a lightbox, in its filter (a long list, or a searchable field)
   const inField = () => searchable() && !boxed.on();
-  const filtered = () => boxed.on() && (searchable() || long(ui, $read(data)));
+  const filter = $memo(R, () => boxed.on() && (searchable() || long(ui, $read(data))));
+  const filtered = () => $read(filter);
   const typed = $signal(R, false);
   const search = $controlled(props, 'search', 'defaultSearch', '', v => props.onSearchChange?.(v));
   const narrowing = () => inField() || filtered();
