@@ -2518,6 +2518,65 @@ describe('Menu: branches, checkbox and radio items, triggers and keys', () => {
     dispose();
   });
 
+  it('a branch that opens closes its open neighbor: gone back to, it is the only one', () => {
+    const clock = manualClock();
+    const view = app(clock, () => (
+      <Menu defaultOpen>
+        <Menu.Trigger>
+          <Button>Actions</Button>
+        </Menu.Trigger>
+        <Menu.Panel>
+          <Menu.Branch label="Export">
+            <Menu.Item>PDF</Menu.Item>
+            <Menu.Branch label="More">
+              <Menu.Item>SVG</Menu.Item>
+            </Menu.Branch>
+          </Menu.Branch>
+          <Menu.Branch label="Share">
+            <Menu.Item>Mail</Menu.Item>
+          </Menu.Branch>
+        </Menu.Panel>
+      </Menu>
+    ));
+    const { d, s, flush, dispose } = pair(view);
+    const pass = (/** @type {number} */ ms) => {
+      clock.advance(ms);
+      flush();
+    };
+    pass(200);
+    const onto = (/** @type {string} */ to, /** @type {string | undefined} */ from) => {
+      if (from !== undefined) d.leave(d.find(from).parentElement);
+      d.enter(d.find(to).parentElement);
+      const b = s.box(s.find(to));
+      s.move(b.x + 4, b.y + 5);
+    };
+    const both = (/** @type {string} */ want, /** @type {string} */ why) => {
+      assert.equal(d.text(), want, why);
+      assert.equal(s.text(), want, `${why} (Skia)`);
+    };
+    onto('Export', undefined);
+    pass(BASE_MOTION.quick + 20);
+    pass(BASE_MOTION.quick);
+    both('Actions Export Share PDF More', 'its menu');
+    onto('More', undefined);
+    pass(BASE_MOTION.quick + 20);
+    pass(BASE_MOTION.quick);
+    both('Actions Export Share PDF More SVG', 'a branch of its own, both open');
+    d.leave(d.find('More').parentElement);
+    onto('Share', 'Export');
+    pass(BASE_MOTION.quick / 2);
+    both('Actions Export Share PDF More SVG', 'crossed on the way to its menu, the neighbor closes nothing');
+    // The neighbor opens: the first goes as that one comes, not a close delay later.
+    pass(BASE_MOTION.quick / 2 + 20);
+    pass(BASE_MOTION.quick + 1);
+    both('Actions Export Share Mail', 'the neighbor alone');
+    onto('Export', 'Share');
+    pass(BASE_MOTION.quick + 20);
+    pass(BASE_MOTION.quick + 1);
+    both('Actions Export Share PDF More', 'gone back to, the first alone');
+    dispose();
+  });
+
   it('checkbox and radio items toggle their groups and keep the menu open', () => {
     const clock = manualClock();
     const cols = states();

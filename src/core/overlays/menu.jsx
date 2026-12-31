@@ -23,7 +23,7 @@ import { inShownOrder } from '../shown.js';
  * @typedef {{ node: any, disabled: () => boolean, text: () => string, opens: boolean }} MenuRecord
  * @typedef {{ step: (key: string) => boolean }} MenuSeat a menu's place in a bar: `step` opens the neighbor ArrowLeft or ArrowRight names, false when there is none
  * @typedef {{ join: (props: Record<string, any>) => { root: Record<string, any>, take: (store: MenuStore) => MenuSeat } }} MenuBar
- * @typedef {import('./popover.jsx').PopoverStore & { items: MenuRecord[], sticky: () => boolean, move: (from: any, key: string) => void, typeAhead: (e: any) => boolean, closeAll: () => void, parent: MenuStore | null, seat: MenuSeat | null }} MenuStore
+ * @typedef {import('./popover.jsx').PopoverStore & { items: MenuRecord[], branches: Set<MenuStore>, sticky: () => boolean, move: (from: any, key: string) => void, typeAhead: (e: any) => boolean, closeAll: () => void, parent: MenuStore | null, seat: MenuSeat | null }} MenuStore
  */
 
 /** The menu an item belongs to. */
@@ -79,6 +79,7 @@ function $menuStore(root, mode, hovers, parent) {
   const store = Object.assign(popover, {
     /** @type {MenuRecord[]} */
     items: [],
+    branches: new Set(),
     parent,
     seat: null,
     sticky: () => read(root.sticky) === true,
@@ -346,7 +347,8 @@ export function MenuDivider(props) {
  * 'right-start', `offset` half of `theme.control.panelPad`, and `width`,
  * `shadow`, `radius` for that menu). Hovering the item opens it after
  * `openDelay` (MOTION quick, so a pass over it does not) and leaving the item and the
- * menu closes it after `closeDelay` (240: time to reach the menu);
+ * menu closes it after `closeDelay` (240: time to reach the menu), or as a
+ * neighbor opens: one branch of a menu is open at a time;
  * ArrowRight, Enter or Space on the item open it with the focus on its
  * first item; ArrowLeft or Escape in it close it, the focus back on the
  * item. A choice in it closes every menu up to the root. The parent's
@@ -354,6 +356,7 @@ export function MenuDivider(props) {
  * @param {Record<string, any>} props
  */
 export function MenuBranch(props) {
+  const R = $active();
   const parent = $menu();
   const up = parent.props;
   const ui = $ui();
@@ -386,6 +389,13 @@ export function MenuBranch(props) {
     leave();
     if (parent.hovers) parent.leave();
   };
+  // Both open for the close delay, the one that opened last would lie over the other's menu.
+  parent.branches.add(branch);
+  const owner = $owner(R);
+  if (owner != null) $cleanup(/** @type {any} */ (owner), () => void parent.branches.delete(branch));
+  $watch(R, branch.isOpen, open => {
+    if (open) for (const other of parent.branches) if (other !== branch && $untrack(R, other.isOpen)) other.close();
+  });
   const open = () => {
     branch.keyboard = true;
     branch.open();

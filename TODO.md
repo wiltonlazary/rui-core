@@ -40,11 +40,6 @@
   and its backdrop, so the first press closes the other panel (`Panel` in
   `src/core/overlays/popover.jsx`). Moving it would lose the scroll it keeps:
   while open, its layer should rise over the panels already open.
-- **A submenu gone back to at once opens under its neighbor.** Two branches
-  stay open together for the close delay; the one opened last lies on top,
-  and the pointer on its way into the other's panel lands on its items
-  (`MenuBranch` in `src/core/overlays/menu.jsx`). Entering a branch should
-  close its open siblings.
 - **A narrow Shell's nav is seen through.** It has the `zIndex` of a
   Table's sticky header and of a Dot's mark, which come after it in the
   view: those in Shell.Main show over it and take the presses there
