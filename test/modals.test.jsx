@@ -311,12 +311,14 @@ describe('Modals', () => {
     });
     t.go();
     assert.deepEqual(t.texts(), Array(2).fill('Go page First under Second over'));
-    const z = (/** @type {string} */ title) => {
+    const layer = (/** @type {string} */ title) => {
       const label = [...t.dom.document.body.querySelectorAll('[data-ren="Label"]')].find(l => l.textContent === title);
-      for (let e = /** @type {any} */ (label); e != null; e = e.parentElement) if (e.style?.zIndex) return Number(e.style.zIndex);
-      return NaN;
+      for (let e = /** @type {any} */ (label); e != null; e = e.parentElement) if (e.style?.zIndex) return e;
+      throw new Error(`no layer holds "${title}"`);
     };
-    assert.ok(z('Second') > z('First'), 'the later one is over');
+    const [first, second] = [layer('First'), layer('Second')];
+    assert.equal(second.style.zIndex, first.style.zIndex, 'one layer: the later in the page is over');
+    assert.ok(first.compareDocumentPosition(second) & 4, 'the later one is over');
     assert.equal(t.s.focused()?.label, 'Close');
     t.key('Escape');
     assert.deepEqual(t.texts(), Array(2).fill('Go page First under'));

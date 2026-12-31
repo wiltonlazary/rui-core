@@ -8,20 +8,6 @@
   with the probes left where they were; measured at ren-dom 3508535). A Lead
   after the field (`src/core/flow.jsx`) says the same side without
   measuring, once a press on it reaches the field.
-- **A sheet opened last may lie under what was there.** The layers go by
-  kind (`src/theme/layers.js`), not by what opened what: a Modal opened from
-  the second of two stacked ones (`$modals().ask()`, a Launcher) lies under
-  that one, whose place in the stack raises it (`seat` in
-  `src/core/overlays/modal-stack.jsx`); one opened from a Popover's panel
-  lies under the panel, and the first press only closes the popover; a
-  Window (portaled, or in place on the DOM) lies over every Modal, Drawer
-  and Launcher (`src/ext/more/window.jsx`). In a Modal.Stack whose order a
-  raise changed, a lower member shows over the top one while it closes.
-- **A persistent Popover opened from another panel lies under it.** Its
-  place in the portal layer is the one it was built at, before that panel
-  and its backdrop, so the first press closes the other panel (`Panel` in
-  `src/core/overlays/popover.jsx`). Moving it would lose the scroll it keeps:
-  while open, its layer should rise over the panels already open.
 - **In worker mode what needs a node's box, focus or pointer capture falls
   short.** ren-core would have to carry them (its `Handle` and `Input`):
   - a press on a Slider or a RangeSlider sets its minimum (`ratioAt` in

@@ -121,7 +121,9 @@ rejections `REJECT_LABELS`.
   (Modal, Drawer, Dialog, ActionBar, Window, Floater, Launcher), `float` 30
   (Popover, HoverCard, Menu, the combobox and picker panels), `tip` 35
   (tooltips), `toast` 40 (Notifications), `top` 50 (LoadBar). A sheet sits
-  under the panels it opens. On a viewport narrower than the theme's `sm`
+  under the panels it opens, and what opens later over what is open: a
+  Modal opened from a panel, over a Window or from another Modal takes at
+  least the layer of that one (a `layer` of its own is kept as given). On a viewport narrower than the theme's `sm`
   breakpoint a sheet fills it, so notices in the portal layer claim their
   edge's room (`spacing.lg` in, their height and a `spacing.sm` step) and
   the sheets placed against the viewport stand clear of it: a Modal's

@@ -22,6 +22,7 @@ import { TriggerMeaning, state as ariaState, $uid } from '../../theme/meaning.js
 import { handOn } from '../ref.js';
 import { $flow, Over } from '../flow.jsx';
 import { ScrollBox } from '../misc/misc.jsx';
+import { $order } from './order.js';
 
 /**
  * @typedef {object} PopoverStore
@@ -429,7 +430,9 @@ export function Panel(props) {
   const ui = $ui();
   const motion = () => motionOf(read(root.motion));
   const presence = $presence(store.isOpen, () => timingOf(read(root.motion), 'quick'));
-  const layer = () => read(root.layer) ?? LAYERS.float;
+  // A tooltip opens nothing and lies over all of them: it keeps its layer, out of their order.
+  const order = props.role === 'tooltip' ? null : $order({ kind: 'float', isOpen: store.isOpen, mounted: presence.mounted, layer: () => read(root.layer) });
+  const layer = order?.z ?? (() => read(root.layer));
   const portal = () => read(root.portal) !== false;
   const keep = () => read(root.persistent) === true;
   const dismiss = () => dismissOf(read(root.dismiss));
@@ -510,6 +513,7 @@ export function Panel(props) {
       {() => {
         const hover = store.hovers ? { onPointerEnter: store.enter, onPointerLeave: store.leave } : null;
         const measured = measurable($untrack(R, store.anchor));
+        order?.built(!measured || !$untrack(R, portal));
         // In place (and in a worker, always so) it does not scroll: nothing is measured, or a panel opened in it, in place too, would be cut.
         const scrolls = props.__scrolls === true && measured && $untrack(R, portal);
         // Under the panel, built before it: a backdrop, or in a worker what hears the presses elsewhere.

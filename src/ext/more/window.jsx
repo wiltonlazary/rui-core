@@ -7,6 +7,8 @@ import { $ui } from '../../theme/theme.jsx';
 import { styled, pressLook } from '../../theme/style.js';
 import { pageColors, radiusOf, shadowOf } from '../../theme/resolve.js';
 import { Close, $controlled, keyOf, partOf, handled, keep, isKept } from '../../core/overlays/shared.jsx';
+import { $order } from '../../core/overlays/order.js';
+import { handOn } from '../../core/ref.js';
 import { LAYERS } from '../../theme/layers.js';
 import { dragger, clamp, $stack } from './shared.js';
 import { DECOR, named } from '../../theme/meaning.js';
@@ -53,7 +55,6 @@ export function Window(props) {
   const ui = $ui();
   // Its place among the root's windows: the front one pressed last, all of them within as many steps as there are windows.
   const stack = $stack();
-  const front = stack.front;
   const box = $untrack(R, ui.theme).sizes.box;
   const [x, y] = box.at;
   const pos = $controlled(props, 'position', 'defaultPosition', /** @type {Point} */ ({ x, y }), p => props.onPositionChange?.(p));
@@ -62,6 +63,21 @@ export function Window(props) {
   const collapsed = $controlled(props, 'collapsed', 'defaultCollapsed', false, c => props.onCollapsedChange?.(c));
   const open = $controlled(props, 'open', 'defaultOpen', true, o => props.onOpenChange?.(o));
   const close = () => open.set(false);
+  // Its layer: its own, or the sheets', and its place among the windows above it.
+  const order = $order({
+    kind: 'sheet',
+    beside: true,
+    isOpen: () => open.get() === true,
+    layer: () => {
+      const own = read(props.layer);
+      return own == null ? null : Number(own) + stack.place();
+    },
+    floor: () => LAYERS.sheet + stack.place(),
+  });
+  const front = () => {
+    stack.front();
+    order.raise();
+  };
   const escape = () => {
     const d = read(props.dismiss);
     return d !== false && (d == null || typeof d !== 'object' || d.escape !== false);
@@ -110,7 +126,7 @@ export function Window(props) {
       top: p.y,
       width: s.width,
       height: collapsed.get() ? theme.sizes.box.windowTitle + 2 : s.height,
-      zIndex: Number(read(props.layer) ?? LAYERS.sheet) + stack.place(),
+      zIndex: order.z(),
       direction: 'column',
       background: page.body,
       color: page.text,
@@ -167,7 +183,10 @@ export function Window(props) {
   const flow = read(props.portal) === true ? $flow() : null;
   const content = (
     <View
-      ref={props.ref}
+      ref={(/** @type {any} */ n) => {
+        order.built(flow === null);
+        handOn(props.ref, n);
+      }}
       role="dialog"
       aria-label={props['aria-label'] ?? named(props.title)}
       dir={flow?.dir}

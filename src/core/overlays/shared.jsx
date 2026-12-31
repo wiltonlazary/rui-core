@@ -293,12 +293,14 @@ export const activeOf = node => (node != null && typeof node.getRootNode === 'fu
  * its content reads there (`$flow`'s, from where it is opened; in place it
  * inherits it). `when` (an accessor) brings it and takes it away, its place
  * in the portal layer kept: built before the panel it belongs under, it is
- * under it whenever it comes.
- * @param {{ layer?: any, dir?: any, portal?: any, into?: any, when?: () => boolean, style?: any, children?: any, onPointerDown?: any, onPointerCancel?: any, onPress?: any, onKey?: any, ref?: any, prevent?: any }} props
+ * under it whenever it comes. `built` is called as it is made, with whether
+ * it is in place (`$order`).
+ * @param {{ built?: (inPlace: boolean) => void, layer?: any, dir?: any, portal?: any, into?: any, when?: () => boolean, style?: any, children?: any, onPointerDown?: any, onPointerCancel?: any, onPress?: any, onKey?: any, ref?: any, prevent?: any }} props
  */
 export function Layer(props) {
   const style = () => ({ position: 'absolute', inset: 0, zIndex: read(props.layer) ?? LAYERS.sheet, ...read(props.style) });
   const inPlace = read(props.portal) === false;
+  props.built?.(inPlace);
   const cover = () => (
     <View ref={props.ref} dir={inPlace ? undefined : props.dir} style={style} onKey={props.onKey} onPointerDown={props.onPointerDown} onPointerCancel={props.onPointerCancel} onPress={props.onPress} prevent={props.prevent}>
       {props.children}

@@ -6,7 +6,6 @@
 
 import { View, For, read, $active, $signal, $read, $write, $untrack, $batch, $closed, $context, $lookup, $memo } from 'ren-core';
 import { Modal } from '../../core/overlays/index.js';
-import { LAYERS } from '../../theme/layers.js';
 import { Button } from '../../core/buttons/index.js';
 import { styled } from '../../theme/style.js';
 import { textOf } from '../../core/feedback/feedback.jsx';
@@ -175,7 +174,10 @@ function Entry(p) {
       open={() => !p.entry().closing}
       onOpenChange={(/** @type {boolean} */ open) => void (open || p.api.hide(id))}
       onExited={() => p.remove(id)}
-      layer={() => (read(layer) ?? LAYERS.sheet) + Math.max(0, depth())}
+      layer={() => {
+        const own = read(layer);
+        return own == null ? null : own + Math.max(0, depth());
+      }}
       title={title === undefined ? undefined : typeof title === 'string' || typeof title === 'number' ? () => String($read(titled) ?? '') : title}
     >
       {body}

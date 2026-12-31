@@ -6,7 +6,6 @@
 // open ids for code that drives its members by id.
 
 import { read, $active, $context, $signal, $read, $write, $untrack, $watch, $owner, $cleanup } from 'ren-core';
-import { LAYERS } from '../../theme/layers.js';
 
 /**
  * A stack as its members see it: `shown`, the ids of the open members
@@ -34,12 +33,13 @@ export function ModalStack(props) {
 }
 
 /**
- * A member's seat in its stack: its props with the stack's say (`layer`
- * raised by its depth; `backdrop`, `trap` and `dismiss` only while on top)
- * and `join(isOpen)`, which keeps the stack's order as it opens, closes,
- * is raised or goes away.
+ * A member's seat in its stack: its props with the stack's say (a `layer` of
+ * its own raised by its depth; `backdrop`, `trap` and `dismiss` only while on
+ * top), `depth()` (tracked) and `join(isOpen, raise)`, which keeps the
+ * stack's order as it opens, closes, is raised (`raise()`, over the page) or
+ * goes away.
  * @param {Stacking} stack @param {string} id @param {Record<string, any>} given
- * @returns {{ props: Record<string, any>, join: (isOpen: () => boolean) => void }}
+ * @returns {{ props: Record<string, any>, depth: () => number, join: (isOpen: () => boolean, raise: () => void) => void }}
  */
 export function seat(stack, id, given) {
   const R = $active();
@@ -61,7 +61,10 @@ export function seat(stack, id, given) {
   };
   /** @type {Record<string, () => any>} */
   const say = {
-    layer: () => (read(given.layer) ?? LAYERS.sheet) + depthOf(),
+    layer: () => {
+      const own = read(given.layer);
+      return own == null ? null : own + depthOf();
+    },
     backdrop: () => (top() ? read(given.backdrop) : false),
     trap: () => top() && read(given.trap) !== false,
     dismiss: () => (top() ? read(given.dismiss) : false),
@@ -76,7 +79,7 @@ export function seat(stack, id, given) {
     const next = change(was.filter(x => x !== id));
     if (next.length !== was.length || next.some((x, i) => x !== was[i])) $write(stack.shown, next);
   };
-  const join = (/** @type {() => boolean} */ open) => {
+  const join = (/** @type {() => boolean} */ open, /** @type {() => void} */ raise) => {
     isOpen = open;
     const raises = RAISES.get($untrack(R, () => given.open));
     let seen = -1;
@@ -87,6 +90,7 @@ export function seat(stack, id, given) {
         if (mark === seen) return;
         seen = mark;
         edit(rest => (mark < 0 ? rest : [...rest, id]));
+        if (mark >= 0) raise();
       },
     );
     const owner = $owner(R);
@@ -96,7 +100,7 @@ export function seat(stack, id, given) {
         edit(rest => rest);
       });
   };
-  return { props, join };
+  return { props, depth: depthOf, join };
 }
 
 /**

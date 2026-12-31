@@ -14,6 +14,7 @@ import { DECOR } from '../../theme/meaning.js';
 import { handOn } from '../ref.js';
 import { labelsIn } from '../../theme/labels.js';
 import { $flow, Over } from '../flow.jsx';
+import { $order } from './order.js';
 
 /**
  * Content pinned to a corner of the viewport (`position: fixed`,
@@ -61,6 +62,7 @@ export function ActionBar(props) {
   const motion = () => motionOf(read(props.motion));
   const presence = $presence(isOpen, () => timingOf(read(props.motion), 'base'));
   const ui = $ui();
+  const order = $order({ kind: 'sheet', beside: true, isOpen, mounted: presence.mounted, layer: () => read(props.layer) });
   // Escape in the bar closes it unless dismiss turns it off.
   const escape = () => dismissOf(read(props.dismiss)).escape;
   /** @returns {Record<string, any>} */
@@ -71,8 +73,8 @@ export function ActionBar(props) {
     const bottom = inset(at.bottom ?? 'lg');
     const centered = at.left === undefined && at.right === undefined;
     return centered
-      ? { position: 'absolute', bottom, left: 0, right: 0, direction: 'row', justify: 'center', zIndex: read(props.layer) ?? LAYERS.sheet }
-      : { position: 'absolute', bottom, left: inset(at.left), right: inset(at.right), direction: 'row', zIndex: read(props.layer) ?? LAYERS.sheet };
+      ? { position: 'absolute', bottom, left: 0, right: 0, direction: 'row', justify: 'center', zIndex: order.z() }
+      : { position: 'absolute', bottom, left: inset(at.left), right: inset(at.right), direction: 'row', zIndex: order.z() };
   };
   const bar = styled(props, (theme, scheme) => {
     const page = pageColors(theme, scheme);
@@ -92,7 +94,7 @@ export function ActionBar(props) {
   });
   const flow = read(props.portal) === false ? null : $flow();
   const content = (
-    <View hidden={() => !presence.mounted()} dir={flow?.dir} style={holder}>
+    <View ref={() => order.built(flow === null)} hidden={() => !presence.mounted()} dir={flow?.dir} style={holder}>
       <View role="toolbar" aria-label={props['aria-label']} style={bar} onKey={(/** @type {any} */ e) => keyOf(e) === 'Escape' && escape() && (handled(e), close())}>
         <ActionBarContext value={{ close }}>{props.children}</ActionBarContext>
       </View>
@@ -249,6 +251,7 @@ export function Floater(props) {
   let screen = null;
   /** The portal layer's box: an absolute View over it (none in place). @type {any} */
   let layer = null;
+  const order = $order({ kind: 'sheet', beside: true, isOpen: () => true, layer: () => read(props.layer) });
   const constrained = () => read(props.contained) !== false;
   const gap = () => read(props.margin) ?? 0;
   /** The room's box (the viewport within the layer's), when it can be measured. */
@@ -356,7 +359,7 @@ export function Floater(props) {
       left: p.left,
       ...(s.width !== null ? { width: s.width } : null),
       ...(s.height !== null ? { height: s.height } : null),
-      zIndex: read(props.layer) ?? LAYERS.sheet,
+      zIndex: order.z(),
       background: page.raised,
       color: page.text,
       radius: radiusOf(theme, read(props.radius)),
@@ -382,6 +385,7 @@ export function Floater(props) {
       <View
         ref={(/** @type {any} */ n) => {
           node = n;
+          order.built(flow === null);
           handOn(props.ref, n);
         }}
         role="dialog"

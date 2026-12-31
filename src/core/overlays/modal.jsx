@@ -20,6 +20,7 @@ import { ModalStack, StackContext, seat } from './modal-stack.jsx';
 import { tables } from '../../own.js';
 import { PROBES } from '../shown.js';
 import { $flow, Standing } from '../flow.jsx';
+import { $order } from './order.js';
 import { ScrollBox } from '../misc/misc.jsx';
 import { labelsIn } from '../../theme/labels.js';
 import { $noticeRoom } from './notice-room.js';
@@ -249,7 +250,6 @@ function $dialog(props, kind) {
     /** Tab stays inside while it traps the focus. */
     trap: () => read(props.trap) !== false,
     motion,
-    layer: () => read(props.layer) ?? LAYERS.sheet,
     enter,
     /** @param {any} n */
     closer: n => (closer = n),
@@ -307,13 +307,14 @@ function Frame(given, kind) {
   const member = stack === null || id == null ? null : seat(stack, id, given);
   const props = member?.props ?? given;
   const d = $dialog(props, kind);
-  member?.join(d.isOpen);
+  const order = $order({ kind: 'sheet', isOpen: d.isOpen, mounted: d.presence.mounted, layer: () => read(props.layer), floor: () => LAYERS.sheet + (member?.depth() ?? 0) });
+  member?.join(d.isOpen, order.raise);
   /** @type {DialogValue} */
   const ctx = { d, props, kind, named: undefined, header: false, flow: $flow() };
   return (
     <DialogContext value={ctx}>
       <Standing flow={ctx.flow} when={d.presence.mounted} portal={props.portal}>
-        <Layer layer={d.layer} dir={ctx.flow.dir} portal={props.portal} onKey={d.onKey} {...d.onFrame}>
+        <Layer built={order.built} layer={order.z} dir={ctx.flow.dir} portal={props.portal} onKey={d.onKey} {...d.onFrame}>
           {given.children}
         </Layer>
       </Standing>
@@ -700,6 +701,7 @@ export function Dialog(props) {
     return typeof d === 'object' ? { escape: d.escape !== false, outside: d.outside === true } : dismissOf(d);
   };
   const portal = () => read(props.portal) !== false;
+  const order = $order({ kind: 'sheet', isOpen, mounted: presence.mounted, layer: () => read(props.layer) });
   const flow = $flow();
   const notices = $noticeRoom();
   const style = styled(props, (theme, scheme) => {
@@ -715,7 +717,7 @@ export function Dialog(props) {
       right: inset(at.right),
       bottom: at.bottom == null ? undefined : spacing(theme, at.bottom) + notices.bottom(),
       left: inset(at.left),
-      zIndex: read(props.layer) ?? LAYERS.sheet,
+      zIndex: order.z(),
       width: sizeOf(theme.sizes.dialog, read(props.size)),
       maxWidth: '100%',
       background: page.raised,
@@ -745,16 +747,18 @@ export function Dialog(props) {
   );
   return (
     <Standing flow={flow} when={presence.mounted} portal={props.portal}>
-      {() =>
-        $untrack(R, portal) ? (
+      {() => {
+        const over = $untrack(R, portal);
+        order.built(!over);
+        return over ? (
           <>
-            <Layer when={() => dismiss().outside && isOpen()} layer={() => read(props.layer) ?? LAYERS.sheet} onPointerDown={() => void (isUncovered(R) || close())} />
+            <Layer when={() => dismiss().outside && isOpen()} layer={order.z} onPointerDown={() => void (isUncovered(R) || close())} />
             <Portal>{content}</Portal>
           </>
         ) : (
           content
-        )
-      }
+        );
+      }}
     </Standing>
   );
 }
