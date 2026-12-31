@@ -8,17 +8,6 @@
   with the probes left where they were; measured at ren-dom 3508535). A Lead
   after the field (`src/core/flow.jsx`) says the same side without
   measuring, once a press on it reaches the field.
-- **Bare text on both sides of an open overlay stands on two lines.** Its
-  probe (`src/core/flow.jsx`) is a box where the overlay is written, and a
-  box between two strings of a View makes each a part of its own:
-  `<Card>one <Modal /> two</Card>` is a line taller while the Modal is
-  open, and always around a Pin or a Floater. Text in a Text, or an overlay
-  before or after the text, keeps its line.
-- **An overlay in a filled Row takes an empty share of it.** A Modal, a
-  Drawer, a Dialog, an ActionBar or a component of two overlays written in a
-  `Row fill` (or in Breadcrumbs or a Button.Group) is a part that may show
-  something, open or closed: `shows` in `src/core/shown.js` leaves out a
-  lone probe only. Written after the row, it takes none.
 - **With a canvas's layout in a worker, a tooltip at the pointer is a frame
   off after a resize.** Where it reaches left (right to left, a centered one
   too) it stands from the right edge of its layer, whose new size comes only

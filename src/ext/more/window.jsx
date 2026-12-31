@@ -216,6 +216,10 @@ export function Window(props) {
       </Show>
     </View>
   );
-  const placed = flow === null ? content : <Over flow={flow}>{content}</Over>;
-  return <Show when={open.get}>{placed}</Show>;
+  if (flow === null) return <Show when={open.get}>{content}</Show>;
+  return (
+    <Over flow={flow} when={open.get}>
+      {content}
+    </Over>
+  );
 }

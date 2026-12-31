@@ -92,19 +92,22 @@ export function ActionBar(props) {
   });
   const flow = read(props.portal) === false ? null : $flow();
   const content = (
-    <View dir={flow?.dir} style={holder}>
+    <View hidden={() => !presence.mounted()} dir={flow?.dir} style={holder}>
       <View role="toolbar" aria-label={props['aria-label']} style={bar} onKey={(/** @type {any} */ e) => keyOf(e) === 'Escape' && escape() && (handled(e), close())}>
         <ActionBarContext value={{ close }}>{props.children}</ActionBarContext>
       </View>
     </View>
   );
   const shown = () => (read(props.persistent) === true ? true : presence.mounted());
-  const placed = flow === null ? content : <Over flow={flow}>{content}</Over>;
+  if (flow !== null)
+    return (
+      <Over flow={flow} when={shown}>
+        {content}
+      </Over>
+    );
   return (
     <Show when={shown}>
-      <View hidden={() => !presence.mounted()} style={{ position: 'absolute', width: 0, height: 0 }}>
-        {placed}
-      </View>
+      <View style={{ position: 'absolute', width: 0, height: 0 }}>{content}</View>
     </Show>
   );
 }

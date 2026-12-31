@@ -7,7 +7,7 @@
 // layers several. Placed against the viewport, they stand clear of the
 // room notices take at its edges (notice-room.js).
 
-import { View, Label, Action, Show, read, $active, $context, $lookup, $owner, $cleanup, $watch, $untrack, $focus, $signal, $read, $write, $batch, $after } from 'ren-core';
+import { View, Label, Action, Show, Portal, read, $active, $context, $lookup, $owner, $cleanup, $watch, $untrack, $focus, $signal, $read, $write, $batch, $after } from 'ren-core';
 import { Clock } from '../../theme/motion.js';
 import { styled } from '../../theme/style.js';
 import { $ui } from '../../theme/theme.jsx';
@@ -19,7 +19,7 @@ import { DECOR } from '../../theme/meaning.js';
 import { ModalStack, StackContext, seat } from './modal-stack.jsx';
 import { tables } from '../../own.js';
 import { PROBES } from '../shown.js';
-import { AWAY, $flow, Over } from '../flow.jsx';
+import { $flow, Standing } from '../flow.jsx';
 import { ScrollBox } from '../misc/misc.jsx';
 import { labelsIn } from '../../theme/labels.js';
 import { $noticeRoom } from './notice-room.js';
@@ -312,17 +312,11 @@ function Frame(given, kind) {
   const ctx = { d, props, kind, named: undefined, header: false, flow: $flow() };
   return (
     <DialogContext value={ctx}>
-      <Show when={d.presence.mounted}>
-        {() => (
-          <>
-            {/* Before the layer: it is heard first, so what opens inside with it (a Popover) reads its way at once. */}
-            {ctx.flow.probe(AWAY)}
-            <Layer layer={d.layer} dir={ctx.flow.dir} portal={props.portal} onKey={d.onKey} {...d.onFrame}>
-              {given.children}
-            </Layer>
-          </>
-        )}
-      </Show>
+      <Standing flow={ctx.flow} when={d.presence.mounted} portal={props.portal}>
+        <Layer layer={d.layer} dir={ctx.flow.dir} portal={props.portal} onKey={d.onKey} {...d.onFrame}>
+          {given.children}
+        </Layer>
+      </Standing>
     </DialogContext>
   );
 }
@@ -750,17 +744,17 @@ export function Dialog(props) {
     </View>
   );
   return (
-    <Show when={presence.mounted}>
+    <Standing flow={flow} when={presence.mounted} portal={props.portal}>
       {() =>
-        portal() ? (
+        $untrack(R, portal) ? (
           <>
             <Layer when={() => dismiss().outside && isOpen()} layer={() => read(props.layer) ?? LAYERS.sheet} onPointerDown={() => void (isUncovered(R) || close())} />
-            <Over flow={flow}>{content}</Over>
+            <Portal>{content}</Portal>
           </>
         ) : (
           content
         )
       }
-    </Show>
+    </Standing>
   );
 }

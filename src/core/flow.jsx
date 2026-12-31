@@ -8,7 +8,7 @@
 // `left` or a side's border), an Onward glyph (not a turned one). Internal,
 // not an entry.
 
-import { View, Shape, Portal, $active, $signal, $read, $write, $untrack, $moves } from 'ren-core';
+import { View, Shape, Portal, Show, Runtime, read, $active, $surface, $lookup, $owner, $scope, $stop, $commit, $signal, $read, $write, $untrack, $watch, $moves } from 'ren-core';
 import { DECOR } from '../theme/meaning.js';
 import { boxOf } from './misc/tween.js';
 import { kidsOf, PROBES } from './shown.js';
@@ -216,17 +216,102 @@ export function $flow() {
 }
 
 /**
- * Its children over the page (a Portal) from where it stands. The portal
- * layer is outside any `dir` above that place, so `flow` reads the way
- * here (its probe), and the outermost boxes among the children take
- * `flow.dir`.
- * @param {{ flow: ReturnType<typeof $flow>, children?: any }} props
+ * A place in the view with no box in it: a `mark` to put there, the host's
+ * own (as it bounds a region with), which leaves the text on both sides of it
+ * on one line and is no part among children laid out one by one; `node()`
+ * (tracked) is the element it is in, null until it is in one (under a Pending
+ * that waits). In a worker, where nothing is measured, there is none.
+ * @returns {{ mark: any, node: () => any }}
+ */
+export function $place() {
+  const R = $active();
+  if ($lookup(Runtime).runtime === 'worker') return { mark: null, node: () => null };
+  const H = $surface();
+  const mark = H.marker();
+  PROBES.add(mark);
+  const placed = $signal(R, false);
+  // Looked for after each round of updates until it is there.
+  const looking = $scope(R, $owner(R));
+  $commit(R, looking, () => {
+    if (H.parent(mark) === null) return;
+    $stop(looking);
+    $write(placed, true);
+  });
+  return { mark, node: () => ($read(placed) ? H.parent(mark) : null) };
+}
+
+/**
+ * The probe of what opens over the page from a place (`$place`), at the end
+ * of the element the place is in: between two texts it would part them.
+ * @param {{ flow: ReturnType<typeof $flow>, place: ReturnType<typeof $place> }} props
+ */
+function Away(props) {
+  const R = $active();
+  return <Show when={() => props.place.node() !== null}>{() => <Portal into={$untrack(R, props.place.node)}>{props.flow.probe(AWAY)}</Portal>}</Show>;
+}
+
+/** `flow` read where this stands, for what opens over the page: a mark, no box (`$place`). @param {{ flow: ReturnType<typeof $flow> }} props */
+export function Here(props) {
+  const place = $place();
+  return [
+    place.mark,
+    <Portal>
+      <Away flow={props.flow} place={place} />
+    </Portal>,
+  ];
+}
+
+/**
+ * What opens over the page from where it stands, while `when()`: its
+ * children put themselves in the portal layer (a Portal, a Layer), later
+ * than what is open there. The layer is outside any `dir` above this place,
+ * so `flow` reads the way here, and the outermost boxes among the children
+ * take `flow.dir`. Here it leaves a mark alone, open or closed
+ * (`$place`). Where `portal` is false as it opens, the children stand in
+ * place. `at` is given the element this is in.
+ * @param {{ flow: ReturnType<typeof $flow>, when?: () => boolean, portal?: any, at?: (node: any) => void, children?: any }} props
+ */
+export function Standing(props) {
+  const R = $active();
+  const place = $place();
+  const when = props.when ?? (() => true);
+  const over = () => $untrack(R, () => read(props.portal) !== false);
+  if (props.at !== undefined) $watch(R, place.node, node => node !== null && props.at?.(node));
+  const body = () => (
+    <>
+      {/* Before the children: heard first, so what opens inside with them (a Popover) reads its way at once. */}
+      <Away flow={props.flow} place={place} />
+      {props.children}
+    </>
+  );
+  const portal = props.portal;
+  return [
+    place.mark,
+    <Portal>
+      <Show when={() => when() && over()}>{body}</Show>
+    </Portal>,
+    portal === undefined || portal === true ? null : (
+      <Show when={() => when() && !over()}>
+        {() => (
+          <>
+            {props.flow.probe(AWAY)}
+            {props.children}
+          </>
+        )}
+      </Show>
+    ),
+  ];
+}
+
+/**
+ * Its children over the page (a Portal) from where it stands, while `when()`
+ * (`Standing`).
+ * @param {{ flow: ReturnType<typeof $flow>, when?: () => boolean, at?: (node: any) => void, children?: any }} props
  */
 export function Over(props) {
   return (
-    <>
-      {props.flow.probe(AWAY)}
+    <Standing flow={props.flow} when={props.when} at={props.at}>
       <Portal>{props.children}</Portal>
-    </>
+    </Standing>
   );
 }

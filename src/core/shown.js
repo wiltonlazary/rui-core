@@ -11,11 +11,15 @@ const firstOf = n => n.firstChild ?? n.first ?? null;
 /** A node's next sibling. @param {any} n */
 const nextOf = n => n.nextSibling ?? n.next ?? null;
 
-/** The nodes that only measure (flow.jsx's probe): in the tree, no part of what it shows. @type {WeakSet<any>} */
+/** The nodes that only measure (flow.jsx's probe) or mark a place (its `$place`): in the tree, no part of what it shows. @type {WeakSet<any>} */
 export const PROBES = new WeakSet();
 
-/** Whether a part (`$parts`) shows: a probe takes no place among children laid out one by one. @param {any} part */
-export const shows = part => !PROBES.has(part);
+/**
+ * Whether a part (`$parts`) shows: a probe takes no place among children laid out one by one, nor does a part of
+ * several nodes (its first and its last are ren-core's marks around them) that are all probes.
+ * @param {any} part @returns {boolean}
+ */
+export const shows = part => (Array.isArray(part?.nodes) ? part.nodes.slice(1, -1).some(shows) : !PROBES.has(part));
 
 /** Whether the part of a `For`'s row over them shows: said once, as its row is made (its part never changes). @param {() => any} part */
 export const placed = part => $untrack($active(), () => shows(part()));

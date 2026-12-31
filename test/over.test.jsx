@@ -17,6 +17,7 @@ import { Rui, Clock, manualClock, Row, Button, Breadcrumbs, Tabs, Text, TextInpu
 import { ContextMenu, Window } from 'rui-core/more';
 import { Notifications } from 'rui-core/notifications';
 import { LoadBar } from 'rui-core/load-bar';
+import { Dropzone } from 'rui-core/dropzone';
 import { PROBES } from '../src/core/shown.js';
 import { onDom, onSkia, closeWindow } from './harness.jsx';
 import { primitives } from './more-harness.jsx';
@@ -45,6 +46,21 @@ const STANDING = {
   LoadBar: open => <Show when={open}><LoadBar>{text()}</LoadBar></Show>,
   Notifications: open => <Show when={open}><Notifications>{text()}</Notifications></Show>,
 };
+
+/** What opens over the page from its place among other children, open and closed. @type {Record<string, () => any>} */
+const IN_THE_FLOW = {
+  Pin: () => <Pin>{text()}</Pin>,
+  Floater: () => <Floater>{text()}</Floater>,
+  LoadBar: () => <LoadBar />,
+  Notifications: () => <Notifications />,
+  'Dropzone.Screen': () => <Dropzone.Screen>{text()}</Dropzone.Screen>,
+  ...Object.fromEntries(['Modal', 'Drawer', 'Dialog', 'ActionBar'].flatMap(name => [true, false].map(open => [`${name}, ${open ? 'open' : 'closed'}`, () => STANDING[name](() => open)]))),
+  'a persistent ActionBar': () => <ActionBar persistent>{text()}</ActionBar>,
+  'Window, open': () => <Window portal title="title">{text()}</Window>,
+  'Window, closed': () => <Window portal open={false} title="title">{text()}</Window>,
+};
+/** A component of an open overlay and a closed one. */
+const Two = () => [<Modal open title="title">{text()}</Modal>, <Dialog>{text()}</Dialog>];
 
 /** Settles a view on a clock of the test's. @param {any} ui @param {any} clock */
 function settle(ui, clock) {
@@ -122,7 +138,7 @@ describe('what opens over the page', () => {
     $development(true, m => said.push(m));
     t.after(() => $development(false, null));
     /** @type {Record<string, () => any>} */
-    const OVER = { Pin: () => <Pin>{text()}</Pin>, Floater: () => <Floater>{text()}</Floater>, LoadBar: () => <LoadBar />, Notifications: () => <Notifications /> };
+    const OVER = { ...IN_THE_FLOW, 'two of them': () => <Two /> };
     /** @type {Record<string, (first: any, last: any) => any>} */
     const ROWS = {
       'Row fill': (first, last) => <Row fill>{first}<Button>a</Button><Button>b</Button>{last}</Row>,
@@ -156,6 +172,45 @@ describe('what opens over the page', () => {
         for (const [at, ends] of /** @type {[string, [any, any]][]} */ ([['first', [over, null]], ['last', [null, over]]])) assert.deepEqual(page(...ends), alone, `${what}, ${at} in ${row}`);
     }
     assert.deepEqual(said, []);
+  });
+
+  it('leaves the text around it on its line, open, closed and between', () => {
+    for (const [what, over] of Object.entries(IN_THE_FLOW)) {
+      const clock = manualClock();
+      /** @type {any[]} */
+      const cards = [];
+      const app = () => (
+        <Clock value={clock}>
+          <Rui>
+            <View ref={(/** @type {any} */ n) => cards.push(n)} style={{ direction: 'column' }}>one {over()} two</View>
+          </Rui>
+        </Clock>
+      );
+      const [dom, skia] = [onDom(app), onSkia(app)];
+      settle(dom, clock);
+      settle(skia, clock);
+      const [here, drawn] = cards;
+      const nodes = [...here.childNodes];
+      const [one, two] = ['one', 'two'].map(t => nodes.findIndex(n => n.nodeType === 3 && n.data.trim() === t));
+      assert.ok(one >= 0 && two > one, `${what}: both texts`);
+      assert.ok(nodes.slice(one, two).every(n => n.nodeType === 3), `${what}: an element between two texts`);
+      assert.ok(drawn.getBoundingClientRect().height < 30, `${what}: ${drawn.getBoundingClientRect().height} px high`);
+      dom.dispose();
+      skia.dispose();
+    }
+  });
+
+  it('a closed ActionBar kept built is out of the way', () => {
+    const clock = manualClock();
+    const app = () => <Clock value={clock}><Rui><ActionBar persistent>{text()}</ActionBar></Rui></Clock>;
+    const [dom, skia] = [onDom(app), onSkia(app)];
+    settle(dom, clock);
+    settle(skia, clock);
+    const bar = dom.document.body.querySelector('[role="toolbar"]');
+    assert.equal(/** @type {any} */ (bar?.parentElement).style.display, 'none');
+    assert.equal(skia.text(), '');
+    dom.dispose();
+    skia.dispose();
   });
 
   it('reads the way of the part it is opened in, however that part is turned', () => {

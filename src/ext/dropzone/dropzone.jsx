@@ -292,11 +292,17 @@ export function DropzoneScreen(props) {
       </View>
     </Show>
   );
+  if (flow !== null)
+    return (
+      <Over flow={flow} at={probe}>
+        {body}
+      </Over>
+    );
   return (
     <>
       {/* A probe for the document the view lives in. */}
       <View ref={probe} style={{ position: 'absolute', width: 0, height: 0 }} />
-      {flow === null ? body : <Over flow={flow}>{body}</Over>}
+      {body}
     </>
   );
 }
