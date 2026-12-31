@@ -2,16 +2,27 @@
 // options from a field (Select, Autocomplete, MultiSelect, TreeSelect,
 // Cascader, a Combobox of its own, the Launcher) scrolls to it on the DOM
 // and on Skia, opened on a value and walked by its keys; a pointer scrolls none.
-// So do the TimePicker's columns, to the time.
+// So do the TimePicker's columns, to the time, and all of them in a view
+// served from a worker, whose nodes have no boxes.
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { $flush, $signal, $read, $write } from 'rrx-core';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { Window } from 'happy-dom';
+import { $flush, $signal, $read, $write, $root, $dispose } from 'rrx-core';
 import { View, Action, For, $active } from 'ren-core';
 import { Rui, Clock, manualClock, ScrollBox, Combobox, $combobox, Select, Autocomplete, MultiSelect, Cascader, TreeSelect } from 'rui-core';
 import { Launcher, $launcher } from 'rui-core/launcher';
 import { TimePicker } from 'rui-core/dates';
-import { both } from './harness.jsx';
+import { serve } from 'ren-core/worker';
+import { connect } from 'ren-core/remote';
+import { $dom } from 'ren-dom';
+import { $skia } from 'ren-skia';
+import { both, closeWindow, disposeAfter } from './harness.jsx';
+
+const font = readFileSync(fileURLToPath(import.meta.resolve('ren-skia/font.ttf')));
+const kit = await (await import('canvaskit-wasm')).default();
 
 const COUNT = 40;
 const labels = Array.from({ length: COUNT }, (_, i) => `Item ${i}`);
@@ -25,6 +36,32 @@ const scrollerOf = item => {
   return null;
 };
 
+/** The items drawn on a canvas, in order, those over the page last. @param {any} skia @returns {any[]} */
+function itemsOf(skia) {
+  skia.present();
+  /** @type {any[]} */
+  const out = [];
+  const walk = (/** @type {any} */ n) => {
+    for (let c = n.first; c !== null; c = c.next) out.push(c), walk(c);
+  };
+  walk(skia.root);
+  walk(skia.overlay);
+  return out;
+}
+
+/** Gives a DOM window's lists and their rows the boxes above. @param {any} window */
+function layOut(window) {
+  const rows = (/** @type {any} */ scroller) => [...scroller.querySelectorAll('[role="option"], [role="treeitem"]')];
+  window.HTMLElement.prototype.getBoundingClientRect = function () {
+    const scroller = this.closest('[data-ren="Scroll"]');
+    const box = (/** @type {number} */ y, /** @type {number} */ height) => ({ x: 0, y, left: 0, top: y, width: 200, height, right: 200, bottom: y + height });
+    if (scroller === null || rows(scroller).length === 0) return box(0, 0);
+    if (this === scroller) return box(TOP, HEIGHT);
+    const at = rows(scroller).indexOf(this);
+    return at < 0 ? box(0, 0) : box(TOP + at * ROW - scroller.scrollTop, ROW);
+  };
+}
+
 /**
  * A view on both renderers, in the theme on a clock, driven by keys.
  * @param {() => any} view
@@ -33,15 +70,7 @@ function setup(view) {
   const clock = manualClock();
   const { dom, skia, dispose } = both(() => <Clock value={clock}><Rui><View style={{ padding: 20, width: 340 }}>{view()}</View></Rui></Clock>, { width: 480, height: 600 });
   const body = dom.document.body;
-  const rows = (/** @type {any} */ scroller) => [...scroller.querySelectorAll('[role="option"], [role="treeitem"]')];
-  dom.window.HTMLElement.prototype.getBoundingClientRect = function () {
-    const scroller = this.closest('[data-ren="Scroll"]');
-    const box = (/** @type {number} */ y, /** @type {number} */ height) => ({ x: 0, y, left: 0, top: y, width: 200, height, right: 200, bottom: y + height });
-    if (scroller === null || rows(scroller).length === 0) return box(0, 0);
-    if (this === scroller) return box(TOP, HEIGHT);
-    const at = rows(scroller).indexOf(this);
-    return at < 0 ? box(0, 0) : box(TOP + at * ROW - scroller.scrollTop, ROW);
-  };
+  layOut(dom.window);
   const flush = () => {
     $flush(dom.root);
     $flush(skia.root);
@@ -54,17 +83,7 @@ function setup(view) {
     }
     flush();
   };
-  const items = () => {
-    skia.skia.present();
-    /** @type {any[]} */
-    const out = [];
-    const walk = (/** @type {any} */ n) => {
-      for (let c = n.first; c !== null; c = c.next) out.push(c), walk(c);
-    };
-    walk(skia.skia.root);
-    walk(skia.skia.overlay);
-    return out;
-  };
+  const items = () => itemsOf(skia.skia);
   /** The row of an option on Skia, by its place (one never drawn has no text to find). @param {string} text */
   const row = text => drawnRows(items())[labels.indexOf(text)];
   settle();
@@ -401,6 +420,133 @@ describe("the TimePicker's columns at the time", () => {
     t.dispose();
   });
 });
+
+/**
+ * A view served from a worker (a root of its own behind a port) to a
+ * document or a canvas, its field focused, driven by keys.
+ * @param {import('node:test').TestContext} t @param {'the DOM' | 'Skia'} on @param {() => any} view @param {string} role the field's
+ */
+async function fromWorker(t, on, view, role) {
+  const SIZE = { width: 480, height: 600 };
+  const clock = manualClock();
+  const window = on === 'the DOM' ? /** @type {any} */ (new Window({ url: 'http://localhost/', ...SIZE })) : null;
+  if (window !== null) layOut(window);
+  const skia = window === null ? /** @type {any} */ ($skia(kit, { font, ...SIZE })) : null;
+  const body = window?.document.body;
+  const root = $root('worker');
+  const { port1, port2 } = new MessageChannel();
+  const connection = connect(port2, window === null ? skia : $dom(window.document), window === null ? skia.root : body.appendChild(window.document.createElement('main')), { schedule: 'now' });
+  const session = serve(() => <Clock value={clock}><Rui><View style={{ padding: 20, width: 340 }}>{view()}</View></Rui></Clock>, { port: port1, root });
+  disposeAfter(t, () => {
+    session.close();
+    connection.close();
+    port1.close();
+    port2.close();
+    $dispose(root);
+    skia?.close();
+    if (window !== null) closeWindow(window);
+  });
+  const settle = async () => {
+    for (let i = 0; i < 4; i++) {
+      await connection.idle();
+      skia?.present();
+      clock.advance(150);
+    }
+    await connection.idle();
+    skia?.present();
+  };
+  const all = () => (window === null ? itemsOf(skia) : [...body.querySelectorAll('[data-ren]')]);
+  const of = (/** @type {any} */ n, /** @type {string} */ name) => (window === null ? n.get?.(name) : n.getAttribute(name));
+  const scrollerAt = (/** @type {any} */ n) => (window === null ? scrollerOf(n) : n.closest('[data-ren="Scroll"]'));
+  const options = () => all().filter(n => of(n, 'role') === 'option' || of(n, 'role') === 'treeitem');
+  const field = () => all().find(n => of(n, 'role') === role);
+  await settle();
+  field()?.focus();
+  return {
+    settle, field, options, scrollerAt,
+    /** @param {string} key @param {number} [times] */
+    async key(key, times = 1) {
+      for (let i = 0; i < times; i++) {
+        if (window === null) skia.key(key);
+        else window.document.activeElement.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+        await connection.idle();
+        clock.advance(16);
+      }
+      await settle();
+    },
+    /** The index of the option the field says is active. */
+    active: () => options().findIndex(n => of(n, 'id') === of(field(), 'aria-activedescendant')),
+    /** Asserts that an option is whole in its list. @param {any} option @param {string} why */
+    sees(option, why) {
+      const [b, s] = [option.getBoundingClientRect(), scrollerAt(option).getBoundingClientRect()];
+      assert.ok(b.height > 0 && b.y >= s.y - 0.5 && b.y + b.height <= s.y + s.height + 0.5, `${why}: at ${b.y}, ${b.height} high, in a list at ${s.y}, ${s.height} high`);
+    },
+    press: async () => {
+      const node = field();
+      if (window !== null) node.click();
+      else {
+        const { x, y, width, height } = node.getBoundingClientRect();
+        skia.press(x + width / 2, y + height / 2);
+        await connection.idle();
+        skia.release(x + width / 2, y + height / 2);
+      }
+      await settle();
+    },
+  };
+}
+
+for (const on of /** @type {('the DOM' | 'Skia')[]} */ (['the DOM', 'Skia']))
+  describe(`in a worker's view, on ${on}`, () => {
+    for (const [name, field] of FIELDS)
+      it(`${name}: the arrows bring the option they reach into sight, down, back up and around`, async t => {
+        const ui = await fromWorker(t, on, field, 'combobox');
+        await ui.key('ArrowDown');
+        await ui.key('ArrowDown', 20);
+        const active = ui.active();
+        assert.ok(active >= 18 && active <= 20, `twenty down: at ${active}`);
+        ui.sees(ui.options()[active], 'twenty down');
+        const at = ui.scrollerAt(ui.options()[active]).scrollTop;
+        await ui.key('ArrowUp');
+        assert.equal(ui.scrollerAt(ui.options()[active]).scrollTop, at, 'an option in sight already scrolls nothing');
+        await ui.key('ArrowUp', active);
+        assert.equal(ui.active(), COUNT - 1);
+        ui.sees(ui.options()[COUNT - 1], 'around, to the last');
+        await ui.key('ArrowDown');
+        ui.sees(ui.options()[0], 'around, to the first');
+      });
+
+    it('Select: opens with its value in sight', async t => {
+      const ui = await fromWorker(t, on, () => <Select data={labels} defaultValue="Item 30" />, 'combobox');
+      await ui.key('ArrowDown');
+      assert.equal(ui.active(), 30);
+      ui.sees(ui.options()[30], 'opened');
+    });
+
+    it('Launcher: the arrows bring the action they reach into sight', async t => {
+      /** @type {any[]} */
+      const stores = [];
+      const Seat = () => (stores.push($launcher()), null);
+      const Opened = () => <Launcher height={200} actions={labels.map(label => ({ label }))}><Seat /></Launcher>;
+      const ui = await fromWorker(t, on, () => <Opened />, 'combobox');
+      stores[0].open();
+      await ui.settle();
+      ui.field().focus();
+      await ui.key('ArrowDown', 21);
+      assert.equal(ui.active(), 20);
+      ui.sees(ui.options()[20], 'twenty one down');
+    });
+
+    it('TimePicker: its columns open with the time in sight, and follow it', async t => {
+      const ui = await fromWorker(t, on, () => <TimePicker panel defaultValue="22:47" />, 'spinbutton');
+      await ui.press();
+      ui.sees(ui.options()[22], 'the hours, opened');
+      ui.sees(ui.options()[24 + 47], 'the minutes, opened');
+      await ui.key('Home');
+      ui.sees(ui.options()[0], 'the first hour');
+      await ui.key('ArrowDown');
+      ui.sees(ui.options()[23], 'around, to the last');
+    });
+  });
 
 /** The index of the option the field says is active, the same on both. @param {ReturnType<typeof setup>} t @param {'both' | 'skia'} [on] */
 function activeOf(t, on = 'both') {

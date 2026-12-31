@@ -6,7 +6,7 @@
 // in its bar a menu's open state is the bar's, and ArrowLeft and
 // ArrowRight in its panel step to the neighbor menus.
 
-import { View, Label, Action, Shape, read, $active, $context, $lookup, $owner, $cleanup, $untrack, $watch } from 'ren-core';
+import { View, Label, Action, Shape, read, $active, $context, $lookup, $owner, $cleanup, $untrack, $watch, reveal } from 'ren-core';
 import { $ui } from '../../theme/theme.jsx';
 import { styled, pressLook } from '../../theme/style.js';
 import { pageColors, colorOf, radiusOf, shadowOf } from '../../theme/resolve.js';
@@ -18,7 +18,6 @@ import { $typeAhead } from '../misc/type-ahead.js';
 import { Chevron } from '../data/parts.jsx';
 import { MOTION } from '../../theme/motion.js';
 import { inShownOrder } from '../shown.js';
-import { reveal } from '../misc/scroller.js';
 
 /**
  * @typedef {{ node: any, disabled: () => boolean, text: () => string, opens: boolean }} MenuRecord
