@@ -1,10 +1,5 @@
 # TODO
 
-- **A panel as wide as the page sticks out of it.** Longer than the viewport
-  less its clearance on both sides, a panel keeps the clearance at its start
-  and goes past the far edge, so the page scrolls sideways while it is open.
-  The clearance should give way first (`collide` in
-  `src/core/overlays/collide.js`).
 - **A field with a `start` is measured at each step of a scroll.** Its
   probe tells which side its text is inset on, and ren-dom observes the
   probe again wherever a scroll takes it: 30 such fields add 0.5 ms to each

@@ -76,7 +76,8 @@ const clamp = (n, lo, hi) => Math.min(Math.max(n, lo), hi);
 /**
  * Decides where the panel goes: which side, how far it slides along it and
  * where its arrow aims. Sliding keeps it `clear` px inside the viewport
- * (its start wins when it is longer than that band), ignores less than a
+ * (longer than that band, what is left of the two clearances at each end;
+ * longer than the viewport, its start at the edge), ignores less than a
  * pixel, and never pulls it so far that less than half of the smaller of
  * it and its trigger faces the other.
  * @param {Box} trigger @param {{ width: number, height: number }} panel @param {Box} viewport @param {CollideOptions} o
@@ -97,7 +98,8 @@ export function collide(trigger, panel, viewport, o) {
   if (o.slide !== false) {
     const lo = vs + o.clear;
     const hi = ve - o.clear - L;
-    p = hi < lo ? (back ? hi : lo) : clamp(p0, lo, hi);
+    const over = L > ve - vs ? (back ? ve - L : vs) : (vs + ve - L) / 2;
+    p = hi < lo ? over : clamp(p0, lo, hi);
     if (Math.abs(p - p0) < 1) p = p0;
     // At least half of the smaller of the two keeps facing the other.
     const half = Math.min(te - ts, L) / 2;
