@@ -1,13 +1,5 @@
 # TODO
 
-- **A field with a `start` is measured at each step of a scroll.** Its
-  probe tells which side its text is inset on, and ren-dom observes the
-  probe again wherever a scroll takes it: 30 such fields add 0.5 ms to each
-  frame of a page's scroll, 100 add 1.3 ms and 300 add 3.2 ms (headless
-  Chrome's task time, median of 7 scrolls of 3000 px, against the same fields
-  with the probes left where they were; measured at ren-dom 3508535). A Lead
-  after the field (`src/core/flow.jsx`) says the same side without
-  measuring, once a press on it reaches the field.
 - **In worker mode what needs a node's box, focus or pointer capture falls
   short.** ren-core would have to carry them (its `Handle` and `Input`):
   - a press on a Slider or a RangeSlider sets its minimum (`ratioAt` in

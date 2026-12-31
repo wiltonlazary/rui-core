@@ -13,6 +13,7 @@ import {
 } from 'rui-core';
 import { tooltipColors, fontBelow } from '../src/theme/resolve.js';
 import { optionPadOf, marksOf, marksCached, MARKS_KEPT, stepOn } from '../src/core/inputs/shared.js';
+import { PROBES } from '../src/core/shown.js';
 import { Window } from 'happy-dom';
 import { mount } from 'ren-core/host';
 import { Flow } from 'ren-canv';
@@ -767,6 +768,46 @@ describe('rui-core choices on the DOM and on Skia', () => {
     assert.ok(skiaThumb() > s0, 'and on Skia');
     assert.equal(indicator, '50%', 'the indicator slid to the second half');
     assert.equal(clock.pending(), 0, 'no frames once there');
+    dispose();
+  });
+
+  it('a field with a start only watches nothing, and its text stops short of its end, where a press goes to the text', () => {
+    const { dom, skia, dispose } = both(() => (
+      <Rui>
+        <TextInput defaultValue="one" start={<Text>a</Text>} />
+        <TextInput defaultValue="off" disabled start={<Text>b</Text>} />
+      </Rui>
+    ));
+    assert.ok(![...dom.host.querySelectorAll('*')].some(n => PROBES.has(n)), 'no probe, which a scroll moves');
+    skia.skia.present();
+    const [edit, off] = items(skia, 4);
+    const [field, end] = [edit.parent.getBoundingClientRect(), edit.getBoundingClientRect().right];
+    const inset = Math.round(field.right - end);
+    assert.ok(inset >= 8 && inset < 20, `${inset} px at its end`);
+    const [y, x] = [field.y + field.height / 2, field.right - 4];
+    /** @param {Record<string, any>} how @param {number} at */
+    const tap = (how, at) => {
+      skia.skia.press(x, at, 1, false, { button: 0, buttons: 1, ...how });
+      const early = skia.skia.focused;
+      skia.skia.release(x, at, { button: 0, buttons: 0, ...how });
+      $flush(skia.root);
+      return early;
+    };
+    assert.equal(tap({ pointerType: 'mouse' }, y), edit, 'a mouse, as it presses');
+    assert.deepEqual([edit.selectionStart, edit.selectionEnd], [3, 3], 'the caret after the text');
+    const b = off.parent.getBoundingClientRect();
+    tap({ pointerType: 'mouse' }, b.y + b.height / 2);
+    assert.notEqual(skia.skia.focused, off, 'a disabled one takes none');
+    const node = dom.nodes('Edit')[0];
+    const strip = node.nextElementSibling;
+    const at = { bubbles: true, cancelable: true, button: 0, buttons: 1, pointerId: 1 };
+    const down = new dom.window.PointerEvent('pointerdown', { ...at, pointerType: 'touch' });
+    strip.dispatchEvent(down);
+    assert.notEqual(dom.document.activeElement, node, 'a finger may still scroll the page');
+    strip.dispatchEvent(new dom.window.PointerEvent('pointerup', { ...at, buttons: 0, pointerType: 'touch' }));
+    strip.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, cancelable: true }));
+    assert.equal(dom.document.activeElement, node, 'its tap goes to the text');
+    assert.equal(node.selectionStart, 3);
     dispose();
   });
 

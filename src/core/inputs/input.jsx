@@ -13,14 +13,14 @@ import { styled, pressLook } from '../../theme/style.js';
 import { radiusOf, sized, pageColors } from '../../theme/resolve.js';
 import { $ui } from '../../theme/theme.jsx';
 import { heightOf, sizeOf, $value, fieldColors, clamp, chevronShape, eyeShape, marksOf, insetOf, disabledLook, stepOn, stepOf, placesOf, grouped } from './shared.js';
-import { composing } from '../overlays/shared.jsx';
+import { composing, prevent } from '../overlays/shared.jsx';
 import { formatNumber } from '../data/display.jsx';
-import { flag } from '../../theme/meaning.js';
+import { DECOR, flag } from '../../theme/meaning.js';
 import { Field, outerOf, fieldOf, invalidOf, $fieldName, $nameOf } from './field.jsx';
 import { handOn } from '../ref.js';
 import { labelsIn } from '../../theme/labels.js';
 import { $editMenu } from './edit-menu.jsx';
-import { $flow } from '../flow.jsx';
+import { focus } from '../focus.js';
 
 // ---------------------------------------------------------------------------
 // The field
@@ -94,7 +94,6 @@ export function field(props, model) {
     return {
       direction: 'row',
       align: model.rows === undefined ? 'center' : 'start',
-      ...(flow === null ? null : { position: 'relative' }), // the probe's box
       ...(h === undefined ? null : { height: h, minHeight: h }),
       radius: radiusOf(theme, read(props.radius)),
       // The field draws the focus ring of its Edit, along its corners.
@@ -109,9 +108,8 @@ export function field(props, model) {
   });
   /** The text's inset from an edge with no section at it; none in a field with a section at both, or a bare one. */
   const inset = () => ((props.start !== undefined && props.end !== undefined) || read(props.variant) === 'bare' ? 0 : insetOf(ui.theme(), heightOf(ui.theme(), size())));
-  // With a section at the start only, the text is inset at its end alone, the side the row's way tells.
-  const flow = props.start !== undefined && props.end === undefined ? $flow() : null;
-  const sides = () => (flow === null ? [inset(), inset()] : flow.rtl() ? [0, inset()] : [inset(), 0]);
+  /** With a section at the start only, the text is inset at its end alone: by a strip after it, which mirrors with the row (a padding would need its side told). */
+  const strip = props.start !== undefined && props.end === undefined;
   /** @returns {Record<string, any>} */
   const inner = () => {
     const theme = ui.theme();
@@ -138,7 +136,7 @@ export function field(props, model) {
       placeholderColor: c.placeholder,
       fontSize: fz,
       lineHeight: theme.lineHeights.md,
-      padding: [py, sides()[0], py, sides()[1]],
+      padding: [py, strip ? 0 : inset()],
       ...(disabled() ? pressLook(theme, true) : null),
       ...(model.edit?.() ?? null),
     };
@@ -191,6 +189,29 @@ export function field(props, model) {
     const [lo, hi] = model.span(model.text());
     const [x, y] = [clamp(a, lo, hi), clamp(b, lo, hi)];
     if (x !== a || y !== b) edit.setSelectionRange(x, y);
+  };
+  /** The strip's look: the Edit's cursor over it. */
+  const room = () => ({ width: inset(), shrink: 0, self: /** @type {const} */ ('stretch'), ...(disabled() ? null : { cursor: 'text' }) });
+  /** A finger's or a pen's press on the strip, which may still scroll the page: it counts once its tap is over. */
+  let tapped = false;
+  /** To the text from the strip: the focus, and the caret after a line's last character, as a press past it in the Edit. */
+  const enter = () => {
+    if ($untrack(root, disabled)) return;
+    focus(node);
+    if (model.rows !== undefined || typeof node?.setSelectionRange !== 'function') return;
+    const n = $untrack(root, model.text).length;
+    node.setSelectionRange(n, n);
+    within();
+  };
+  const beside = {
+    down: (/** @type {any} */ e) => {
+      tapped = e?.pointerType === 'touch' || e?.pointerType === 'pen';
+      if (tapped || (e?.button ?? 0) !== 0) return;
+      // Its default would take the focus back out of the Edit.
+      prevent(e);
+      enter();
+    },
+    press: () => void (tapped && enter()),
   };
   const input = (/** @type {{ value: string }} */ e) => {
     const typed = e.value;
@@ -263,9 +284,9 @@ export function field(props, model) {
         }}
         style={inner}
       />
+      {strip ? <View {...DECOR} onPointerDown={beside.down} onPress={beside.press} style={room} /> : null}
       {menu.menu}
       {props.end === undefined ? null : section(props.end, props.endWidth, props.start === undefined)}
-      {flow?.probe()}
     </View>
   );
 }
