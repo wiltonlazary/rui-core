@@ -427,7 +427,7 @@ describe('an open panel takes the dir it is opened under', () => {
     }
   });
 
-  it("a Drawer whose content waits for its data stands at its end of the page's rows from the start", () => {
+  it("a Drawer whose content waits for its data opens with it, at its end of the page's rows", () => {
     for (const [at, edge] of [['start', 'right'], ['end', 'left']]) {
       const clock = manualClock();
       /** @type {any} */
@@ -463,8 +463,12 @@ describe('an open panel takes the dir it is opened under', () => {
       settle();
       $write(open, true);
       settle();
-      assert.deepEqual([edges(), ui.document.body.textContent.includes('data')], [[edge], false], `${at}: while it waits`);
+      assert.equal(ui.document.querySelector('[role="dialog"]'), null, `${at}: the page as it was while it waits`);
       answer({ ok: true, value: 'data' });
+      // Laid out once, as before its first paint.
+      $flush(ui.root);
+      ui.report();
+      assert.deepEqual([edges(), ui.document.body.textContent.includes('data')], [[edge], true], `${at}: as it opens`);
       settle();
       assert.deepEqual([edges(), ui.document.body.textContent.includes('data')], [[edge], true], `${at}: with its data`);
       done();
