@@ -4,8 +4,7 @@
 // runs (ren-core's `runs`), which wraps across them. Pressing a block edits it.
 //
 // A press on a drawn block edits it with the caret at the pressed
-// character (caret.js: a canvas Label's offsetAt, the DOM's
-// caretPositionFromPoint; at the end in a worker, which has neither). Inline
+// character (ren-core's `offsetAt`). Inline
 // code and code blocks draw in the monospace stack.
 //
 // The block being edited shows its marks through the Edit's `runs` (ren-core's
@@ -19,7 +18,7 @@
 // justified text is drawn from the start (the portable Label aligns to the
 // start, the center or the end).
 
-import { View, Label, Edit, Action, Shape, Show, For, $context, $lookup, $active, $signal, $read, $write, $untrack, $owner, $cleanup, read } from 'ren-core';
+import { View, Label, Edit, Action, Shape, Show, For, $context, $lookup, $active, $signal, $read, $write, $untrack, $owner, $cleanup, offsetAt, read } from 'ren-core';
 import { styled, pressLook } from '../../theme/style.js';
 import { $ui } from '../../theme/theme.jsx';
 import { pageColors, radiusOf, variantColors, colorOf, shadesOf, fontBelow } from '../../theme/resolve.js';
@@ -28,14 +27,14 @@ import { runs, isList, depths } from './model.js';
 import { $editor, SHOWN, handClock } from './state.js';
 import { Clock } from '../../theme/motion.js';
 import { MONOSPACE } from '../snippet/palette.js';
-import { offsetAt, pointOf } from './caret.js';
-import { boxOf } from '../../core/misc/tween.js';
+import { boxOf, pointOf } from '../../core/misc/tween.js';
 import { Popover } from '../../core/overlays/index.js';
 import { ColorPicker, parseColor, formatColor } from '../../core/inputs/index.js';
 import { Swatch } from '../../core/data/index.js';
 import { DECOR, flag, state } from '../../theme/meaning.js';
 import { Lead } from '../../core/flow.jsx';
 import { $fieldName } from '../../core/inputs/field.jsx';
+import { takes } from '../../core/overlays/shared.jsx';
 import { $editMenu } from '../../core/inputs/edit-menu.jsx';
 
 /** @typedef {ReturnType<typeof $editor>} EditorHandle */
@@ -682,9 +681,7 @@ const ROLES = { paragraph: 'paragraph', heading: 'heading', bullet: 'listitem', 
  * the least), so a block keeps its height as it is edited; Enter splits a
  * block (a code block takes it as a line), Shift+Enter breaks no line in
  * one, and Up and Down move among its drawn rows, leaving the block from
- * its first row (Up) or its last (Down), as its Edit's `caretRow()` tells;
- * where the Edit cannot tell (a worker's Handle), a one-row block at once
- * and a longer one from its first place (Up) or its last (Down). It
+ * its first row (Up) or its last (Down), as its Edit's `caretRow()` tells. It
  * means a multi-line `textbox` of its blocks' roles (paragraph, heading
  * at its level, listitem, blockquote, code).
  * It is named by `aria-label` or `aria-labelledby`, else by the label of the Field around it, else by its
@@ -753,7 +750,7 @@ function EditorContent(props) {
     // The pressed character: the pressed Label (or the one under the point) asked where.
     const onPress = (/** @type {any} */ event) => {
       if (editing()) return;
-      const [x, y] = pointOf(event);
+      const { x, y } = pointOf(event);
       // The pressed Label, or on the DOM the Label holding the pressed run's span.
       const spot = spots.find(s => s.node === event?.target || (event?.target != null && s.node?.contains?.(event.target) === true)) ?? spots.find(s => {
         const r = s.node?.getBoundingClientRect?.();
@@ -766,7 +763,7 @@ function EditorContent(props) {
     let editNode = null;
     /** @returns {Caret} */
     const rows = () => {
-      // The drawn row of the caret and the rows drawn, where the Edit tells them (not a worker's Handle).
+      // The drawn row of the caret and the rows drawn, where the Edit tells them (a worker's, once asked).
       const caret = typeof editNode?.caretRow === 'function' ? editNode.caretRow() : null;
       if (caret != null && typeof caret.row === 'number' && typeof caret.rows === 'number') return { row: caret.row, rows: caret.rows };
       const b = item();
@@ -788,6 +785,8 @@ function EditorContent(props) {
       label: () => placeholder() ?? '',
       onChange: (/** @type {{ value: string }} */ e) => editor.input(id, e.value),
       onKey: (/** @type {any} */ e) => editor.key(id, e),
+      // A code block takes its Enter as a line, but on an empty last one, which it may leave.
+      ...takes(() => `${item().type !== 'code' || item().text.endsWith('\n') ? 'key:Enter ' : ''}${isList(item().type) ? 'key:Tab ' : ''}key:Mod+b key:Mod+i key:Mod+u key:Mod+y key:Mod+z`),
       onPointerUp: () => editor.track(id),
       onPointerCancel: () => editor.track(id),
       style: edit,

@@ -4,7 +4,7 @@
 // box read from a primitive's ref, all portable (the DOM's and ren-canv's
 // `getBoundingClientRect`).
 
-import { $active, $lookup, $signal, $read, $write, $watch, $untrack, $batch, $owner, $cleanup, read } from 'ren-core';
+import { $active, $surface, $lookup, $signal, $read, $write, $watch, $untrack, $batch, $owner, $cleanup, read } from 'ren-core';
 import { Clock, MOTION } from '../../theme/motion.js';
 import { tables } from '../../own.js';
 
@@ -104,6 +104,21 @@ export function $follow(goal, duration = MOTION.base) {
 }
 
 /**
+ * Runs a measurement: at once where the nodes tell how they lie; in a
+ * worker once the main thread told it, every change made so far laid out
+ * (ren-core's `measured`). Returns the runner; what it runs is a batch.
+ * @returns {(measure: () => void) => void}
+ */
+export function $measured() {
+  const R = $active();
+  const H = $surface();
+  return measure => {
+    if (H?.measured !== undefined) H.measured(measure);
+    else $batch(R, measure);
+  };
+}
+
+/**
  * A measurement taken in the next frame, after the renderer lays the view
  * out: calls back at the Clock's next frame, in a batch, while the calling
  * component lives. Returns the scheduler; each call replaces a pending one.
@@ -112,20 +127,39 @@ export function $follow(goal, duration = MOTION.base) {
 export function $nextFrame() {
   const R = $active();
   const clock = /** @type {ClockValue} */ ($lookup(Clock));
+  const H = $surface();
   /** @type {(() => void) | null} */
   let cancel = null;
+  // A worker's measurement runs again as more of what it reads is told: what it schedules itself does not end it.
+  let turn = 0;
+  let measuring = false;
+  const stop = () => {
+    if (!measuring) turn++;
+    if (cancel !== null) cancel();
+    cancel = null;
+  };
   const owner = $owner(R);
-  if (owner != null)
-    $cleanup(/** @type {any} */ (owner), () => {
-      if (cancel !== null) cancel();
-      cancel = null;
+  if (owner != null) $cleanup(/** @type {any} */ (owner), () => {
+      turn++;
+      stop();
     });
   return callback => {
-    if (cancel !== null) cancel();
+    stop();
+    const mine = turn;
+    const measure = () => {
+      if (mine !== turn) return;
+      measuring = true;
+      try {
+        callback();
+      } finally {
+        measuring = false;
+      }
+    };
     // timer: feature, a measurement's frame.
     cancel = clock.frame(() => {
       cancel = null;
-      $batch(R, callback);
+      if (H?.measured !== undefined) H.measured(measure);
+      else $batch(R, callback);
     });
   };
 }

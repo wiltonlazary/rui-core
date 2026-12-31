@@ -10,7 +10,7 @@ import { styled, pressLook } from '../../theme/style.js';
 import { $ui } from '../../theme/theme.jsx';
 import { pageColors, fontBelow } from '../../theme/resolve.js';
 import { Modal } from '../../core/overlays/index.js';
-import { focusStill, keyOf, prevent, activeOf, ActionRow } from '../../core/overlays/shared.jsx';
+import { focusStill, keyOf, prevent, activeOf, ActionRow, takes, UP_DOWN } from '../../core/overlays/shared.jsx';
 import { $combobox } from '../../core/combobox/store.js';
 import { Highlight } from '../../core/typography/index.js';
 import { LauncherContext, $launcher, launcherMatch, firstActions, matching, isGroup } from './store.js';
@@ -208,7 +208,7 @@ export function Launcher(props) {
           {props.start === undefined ? null : <Lead by={() => ui.theme().spacing.md} />}
           {props.start === undefined ? null : <View style={() => ({ color: pageColors(ui.theme(), ui.scheme()).quiet })}>{props.start}</View>}
           <Edit
-            {...menu.bind({ ref: (/** @type {any} */ n) => (field = n), onKey: keys })}
+            {...menu.bind({ ref: (/** @type {any} */ n) => (field = n), onKey: keys, ...takes(() => (list.active() >= 0 ? `${UP_DOWN} key:Enter` : UP_DOWN)) })}
             value={search}
             label={() => String(read(props.placeholder) ?? labelsIn().findAction)}
             role="combobox"

@@ -11,7 +11,7 @@ import { pass } from '../../core/layout/layout.jsx';
 import { dragger, $barRoom } from './shared.js';
 import { DECOR } from '../../theme/meaning.js';
 import { labelsIn } from '../../theme/labels.js';
-import { keep, isKept } from '../../core/overlays/shared.jsx';
+import { keep } from '../../core/overlays/shared.jsx';
 
 const DAY = 86400000; // ms: one day
 
@@ -197,6 +197,7 @@ export function Gantt(props) {
       onPointerMove={drag.move}
       onPointerUp={drag.up}
       onPointerCancel={drag.cancel}
+      {...drag.taken}
       style={() => ({ position: 'absolute', top: 0, bottom: 0, width: ui.theme().spacing.xs, ...(mode === 'start' ? { left: 0 } : { right: 0 }), cursor: editable() ? 'ew-resize' : 'default', zIndex: 1, ...(editable() ? { touchAction: 'none' } : null) })}
     />
   );
@@ -227,13 +228,13 @@ export function Gantt(props) {
       <View role="gridcell" aria-label={() => barName(bar())} style={() => ({ position: 'relative', width: width(), shrink: 0 })}>
         <View
           onPointerDown={(/** @type {any} */ e) => {
-            if (isKept(e)) return;
             const b = $untrack(R, bar);
             drag.down(e, { id: b.task.id, from: { start: b.start, end: b.end }, mode: 'move' });
           }}
           onPointerMove={drag.move}
           onPointerUp={drag.up}
           onPointerCancel={drag.cancel}
+          {...drag.taken}
           style={barStyle(bar)}
         >
           <View style={fill(bar)} />

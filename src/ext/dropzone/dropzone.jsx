@@ -1,16 +1,14 @@
 // Dropzone, Dropzone.Show and Dropzone.Screen on the portable primitives.
 //
 // Files arrive through the primitives' `onDrop` (ren-dom's drop; on the
-// canvases, files dropped on the canvas element, on the main thread) and
+// canvases, files dropped on the canvas element) and
 // through the platform's file dialog (`pickFiles`: the browser's
 // `<input type="file">`, where a DOM document exists; inert in a worker).
 // The drag state that Dropzone.Show follows comes from
 // the primitives' portable drag (onDragEnter, onDragLeave: the files'
-// count and MIME types) on the DOM and on the canvases, on the main thread
-// (a worker hears no drag: there a zone stays idle until the drop).
-// Dropzone.Screen
-// watches the document's drags: on the DOM and on a canvas in
-// the page.
+// count and MIME types) on the DOM and on the canvases, in a worker too.
+// Dropzone.Screen watches the document's drags: on the DOM and on a canvas
+// in the page, on the main thread (a worker has no document).
 
 import { View, Show, $context, $lookup, $active, $signal, $read, $write, $untrack, $owner, $cleanup, read } from 'ren-core';
 import { styled, pressLook } from '../../theme/style.js';

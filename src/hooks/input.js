@@ -202,8 +202,7 @@ export function $move(...args) {
  * View, Layout or Scroll, and while the focus is inside it Tab and
  * Shift+Tab cycle among its focusables (ren-core's `trap`, on every
  * renderer). When it activates, the focus moves at the next frame of the
- * Clock to the element given to `start` (a ref), else to its first focusable (ren-core's `$focus`; none
- * in a worker, whose refs are handles), no box scrolling to it.
+ * Clock to the element given to `start` (a ref), else to its first focusable (ren-core's `$focus`), no box scrolling to it.
  * @param {...any} args [root], active (true; a value, accessor or signal)
  * @returns {{ props: { trap: () => boolean, ref: (node: any) => void }, start: (node: any) => void, active: () => boolean }}
  */

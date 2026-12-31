@@ -3,6 +3,7 @@
 
 import { read, $active, $signal, $read, $write, $untrack, $unowned, $writable, $owner, $cleanup } from 'ren-core';
 import { boxOf, capture, pointOf } from '../../core/misc/tween.js';
+import { takes } from '../../core/overlays/shared.jsx';
 import { handOn } from '../../core/ref.js';
 
 export { boxOf, capture, pointOf };
@@ -28,6 +29,8 @@ export function dragger(on) {
   /** Whether an event is another pointer's than the one dragging (an event without an id is taken as its own). @param {any} e */
   const other = e => drag !== null && drag.id != null && e?.pointerId != null && e.pointerId !== drag.id;
   return {
+    /** The press `down` prevents, to spread on what hears it: named for a worker. */
+    taken: takes('pointerdown'),
     active: () => drag !== null,
     /** @param {any} e @param {S} state */
     down(e, state) {

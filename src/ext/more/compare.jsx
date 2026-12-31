@@ -134,6 +134,7 @@ export function Compare(props) {
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
+      {...takes(() => mode() === 'drag' && 'pointerdown')}
       style={style}
     >
       <View style={{ position: 'absolute', inset: 0 }}>{side(props.after, read(props.afterLabel) ?? labelsIn().after)}</View>

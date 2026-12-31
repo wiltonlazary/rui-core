@@ -12,7 +12,7 @@
 // less the origin of the portal's container (measured the same way, so the
 // page's scroll and a positioned container cancel out; `overPage`, for a
 // trigger in a panel of a three.js scene); inline (`portal`
-// false, or where a node cannot be measured, as a worker's Handle) the
+// false) the
 // placement box is a child of the trigger's wrapper, which is its anchor.
 
 import { View, Shape, Action, Portal, Show, read, $active, $signal, $read, $write, $untrack, $watch, $lookup, $owner, $cleanup, $batch, $scrolls, $moves, $presses, Runtime } from 'ren-core';
@@ -216,8 +216,8 @@ export const moved = (t, effect) => transitionStyle(t, presetOf(effect));
 
 /**
  * A node's border box in the surface's space, as getBoundingClientRect()
- * gives it on ren-dom and ren-canv; null where the node cannot say (a
- * worker's Handle).
+ * gives it on ren-dom and ren-canv, and a worker's Handle as it was last
+ * told; null where the node cannot say (in a view rendered once, to HTML).
  * @param {any} node
  * @returns {{ x: number, y: number, width: number, height: number } | null}
  */
@@ -262,15 +262,15 @@ export function roomOf(screen, layer) {
   return width > 0 && height > 0 ? { x, y, width, height } : v;
 }
 
-/** True when a node can be measured (not a worker's Handle). @param {any} node */
+/** True when a node can be measured (not in a view rendered once, to HTML). @param {any} node */
 export const measurable = node => node != null && typeof node.getBoundingClientRect === 'function';
 
 export { focus, focusStill, STILL } from '../focus.js';
 
 /**
  * The element with the focus in a node's document, on every renderer (the
- * DOM's document or shadow root, a canvas item's Document); null where the
- * node cannot say (a worker's Handle).
+ * DOM's document or shadow root, a canvas item's Document, a worker's view);
+ * null where the node cannot say.
  * @param {any} node
  */
 export const activeOf = node => (node != null && typeof node.getRootNode === 'function' ? (node.getRootNode()?.activeElement ?? null) : null);
@@ -311,16 +311,8 @@ export function Layer(props) {
   return <Portal into={props.into}>{content}</Portal>;
 }
 
-/**
- * True for a worker's event: it says nothing of the node it is on (it is
- * its own `target`, and has no `currentTarget`), and its
- * `preventDefault` does nothing.
- * @param {any} e
- */
-export const remote = e => e != null && e.target === e;
-
-/** Whether what is built runs in a worker: its handlers that only mark a worker's events are left out elsewhere, as a canvas gives a touch to what hears it. */
-export const inWorker = () => $lookup(Runtime).runtime === 'worker';
+/** Whether what is built runs in a worker, whose handlers cannot prevent a default. */
+const inWorker = () => $lookup(Runtime).runtime === 'worker';
 
 /** The keys along a column, along a row, to its ends, and all of them, as `prevent` names them. */
 export const UP_DOWN = 'key:ArrowUp key:ArrowDown';
@@ -328,110 +320,21 @@ export const LEFT_RIGHT = 'key:ArrowLeft key:ArrowRight';
 export const ENDS = 'key:Home key:End';
 export const MOVES = `${UP_DOWN} ${LEFT_RIGHT} ${ENDS}`;
 
+/** The keys that press what has the focus, as `prevent` names them. */
+export const PRESSES = 'key:Enter key:Space';
+
 /**
- * The scrolling keys a part's `onKey` takes, to spread beside it: in a
- * worker, where the handler prevents nothing, its `prevent` names them, so
- * the main thread keeps the page where it is. Nothing elsewhere: the
+ * The defaults a part's handlers prevent (its `onKey`'s keys, a
+ * `pointerdown`), to spread beside them: in a worker, where a handler
+ * prevents nothing, its `prevent` names them, so the main thread keeps the
+ * page where it is, the focus and a key's own press. Nothing elsewhere: the
  * handler prevents each as it takes it.
- * @param {string | (() => string | false)} keys false while it takes none
+ * @param {string | (() => string | false)} names false while it takes none
  */
-export const takes = keys => (inWorker() ? { prevent: keys } : null);
+export const takes = names => (inWorker() ? { prevent: names } : null);
 
-/**
- * What a panel with no backdrop goes by: the last press on its trigger, in
- * whose wrapper it lies (`near`), and the last event in it (`inside`).
- * @typedef {{ close: () => void, near?: any, inside?: any }} Uncovered
- */
-
-/** The panels open with no backdrop (`$elsewhere`), by root, the last opened last. @type {WeakMap<object, Uncovered[]>} */
-const uncovered = new WeakMap();
-
-/**
- * Whether a panel with no backdrop is open in the root: a press elsewhere
- * closes it alone, as one on a backdrop, so a dialog around leaves it.
- * @param {object} R
- */
-export const isUncovered = R => (uncovered.get(R)?.length ?? 0) > 0;
-
-/**
- * Closes a panel that has no backdrop by a press elsewhere in the root,
- * which goes on to what it is on: the panel lies in its trigger where a
- * node cannot be measured (a worker's), and a backdrop, in the portal
- * layer, would lie over it. Of several open, the last opened closes, as if
- * its backdrop lay over the others; one whose trigger the press is on is
- * passed over, as that press may have just opened it. Runs while the owner
- * lives.
- * @param {Uncovered} panel
- */
-export function $elsewhere(panel) {
-  const R = $active();
-  const panels = uncovered.get(R) ?? [];
-  uncovered.set(R, panels);
-  // A menu opened at the point of a press: that press is the one on its trigger.
-  if (opener !== null) panel.near = opener;
-  opener = null;
-  panels.push(panel);
-  $cleanup(/** @type {any} */ ($owner(R)), () => void panels.splice(panels.indexOf(panel), 1));
-  // They hear a press in the order they opened: once the last has closed, none is left to hear it.
-  $presses((/** @type {any} */ e) => {
-    let i = panels.length - 1;
-    while (i >= 0 && panels[i].near === e && panels[i].inside !== e) i--;
-    if (panels[i] === panel && panel.inside !== e) panel.close();
-  });
-}
-
-/** The press in a worker that opens a menu at its point, until the menu stands (`opens`). @type {any} */
-let opener = null;
-
-/** Notes the press that opens a menu at its point (a right one). @param {any} e */
-export const opens = e => {
-  if (remote(e)) opener = e;
-};
-
-/** The last press kept in a worker (`keep`). @type {any} */
-let kept = null;
-
-/**
- * Keeps a pointerdown to the part it is on: what is around it leaves it
- * alone (a field, whose box would open its panel). It goes no further; in
- * a worker, while a panel has no backdrop, it goes on marked (`isKept`),
- * as that panel closes by it (`$elsewhere`).
- * @param {any} e
- */
-export const keep = e => {
-  answered = null;
-  if (remote(e) && isUncovered($active())) kept = e;
-  else e?.stopPropagation?.();
-};
-
-/** Whether a part of what hears a pointerdown keeps it (`keep`). @param {any} e */
-export const isKept = e => e != null && e === kept;
-
-/** Notes a press a trigger's wrapper hears as one on the trigger (`near`): what a field in the trigger keeps is a press elsewhere. @param {{ near?: any }} store @param {any} e */
-export const note = (store, e) => {
-  if (!isKept(e)) store.near = e;
-};
-
-/** The part that answered a key in a worker, the key's press still to come (`answer`). @type {object | null} */
-let answered = null;
-
-/**
- * Keeps Enter or Space on a part's focused Action to what the part does
- * with it: the press it makes is prevented or, in a worker, where nothing
- * prevents it, let go by (`isAnswered`).
- * @param {any} e @param {object} part
- */
-export const answer = (e, part) => {
-  prevent(e);
-  answered = remote(e) ? part : null;
-};
-
-/** Whether a press on the part's Action is the one of a key it answered (`answer`): a pointer's starts with one it keeps (`keep`). @param {object} part */
-export const isAnswered = part => {
-  const own = answered === part;
-  if (own) answered = null;
-  return own;
-};
+/** Keeps a pointerdown to the part it is on: what is around it leaves it alone (a field, whose box would open its panel). @param {any} e */
+export const keep = e => void e?.stopPropagation?.();
 
 // ---------------------------------------------------------------------------
 // Placement
@@ -478,7 +381,7 @@ const same = (a, b) => a !== null && b !== null && Object.keys(a).every(k => Mat
  * the trigger's wrapper. `anchor()` is the wrapper node (a signal's read);
  * `children` is the panel.
  *
- * Where the nodes can be measured (not a worker's Handle), it handles
+ * Where the nodes can be measured, it handles
  * collisions with the viewport by its `collision` (`flip` and
  * `slide`, both true by default): the viewport is a fixed View over it
  * (`inset: 0`) within the portal layer's box (`roomOf`: a nested DOM
@@ -489,6 +392,8 @@ const same = (a, b) => a !== null && b !== null && Object.keys(a).every(k => Mat
  * `$moves`: a layout shift above it, a transform, an animation), when
  * the viewport or the panel resizes, and when `follow` (given the
  * measure) is called, as the trigger's onResize.
+ * In a worker the boxes come with the panel's first events: until then
+ * nothing is seen of it.
  * The result goes to `fit` (a signal of a Fit, or null before a measure),
  * and to `room`, when given (a signal), how high a panel can be there.
  *
@@ -536,8 +441,11 @@ export function Placed(props) {
     if (was === null || was.side !== next.side || was.shift !== next.shift || was.center !== next.center || was.length !== next.length) $write(fit, next);
   };
   const active = () => props.active?.() ?? true;
+  // A worker's Handle has no box yet: it comes with the first resize heard here.
+  const known = $signal(R, !inWorker());
   /** Measures again while active (a scroll, a resize). */
   const follow = () => {
+    if (!$untrack(R, () => $read(known))) $write(known, true);
     if ($untrack(R, active)) $batch(R, measure);
   };
   props.follow?.(follow);
@@ -603,7 +511,7 @@ export function Placed(props) {
           dir={flow.dir}
           style={() => {
             const b = $read(box);
-            return { position: 'absolute', left: b.x, top: b.y, width: b.width, height: b.height, zIndex: props.layer(), pointerEvents: 'none' };
+            return { position: 'absolute', left: b.x, top: b.y, width: b.width, height: b.height, zIndex: props.layer(), pointerEvents: 'none', ...($read(known) ? null : { opacity: 0 }) };
           }}
         >
           {content}

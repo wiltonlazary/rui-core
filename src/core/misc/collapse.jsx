@@ -5,7 +5,7 @@
 import { View, Show, read, $active, $signal, $read, $write, $watch, $untrack } from 'ren-core';
 import { styled } from '../../theme/style.js';
 import { pass } from '../layout/layout.jsx';
-import { $tween, $nextFrame, boxOf, insetsOf } from './tween.js';
+import { $tween, $measured, $nextFrame, boxOf, insetsOf } from './tween.js';
 import { MOTION, durationOf } from '../../theme/motion.js';
 import { BASE_THEME, $ui } from '../../theme/theme.jsx';
 import { spacing } from '../../theme/resolve.js';
@@ -28,6 +28,7 @@ export function Collapse(props) {
   const state = $signal(R, first ? 'open' : 'closed');
   const full = $signal(R, 0);
   const frame = $nextFrame();
+  const measured = $measured();
   /** @type {any} */
   let inner = null;
   const duration = () => durationOf(read(props.duration), MOTION.base);
@@ -52,9 +53,13 @@ export function Collapse(props) {
         progress.to(1, duration(), () => ($write(state, 'open'), props.onEntered?.()), read(props.easing));
       });
     } else {
-      $write(full, fullHeight());
-      $write(state, 'moving');
-      progress.to(0, duration(), () => ($write(state, 'closed'), props.onExited?.()), read(props.easing));
+      measured(() => {
+        // Opened again before it was told: the open owns the motion now.
+        if (seen) return;
+        $write(full, fullHeight());
+        $write(state, 'moving');
+        progress.to(0, duration(), () => ($write(state, 'closed'), props.onExited?.()), read(props.easing));
+      });
     }
   });
   const style = styled(props, () => {

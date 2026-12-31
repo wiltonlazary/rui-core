@@ -8,7 +8,7 @@
 // `left` or a side's border), an Onward glyph (not a turned one). Internal,
 // not an entry.
 
-import { View, Shape, Portal, Show, Runtime, read, $active, $surface, $lookup, $owner, $scope, $stop, $commit, $signal, $read, $write, $untrack, $watch, $moves } from 'ren-core';
+import { View, Shape, Portal, Show, read, $active, $surface, $lookup, $owner, $scope, $stop, $commit, $signal, $read, $write, $untrack, $watch, $moves } from 'ren-core';
 import { DECOR } from '../theme/meaning.js';
 import { boxOf } from './misc/tween.js';
 import { kidsOf, PROBES } from './shown.js';
@@ -47,8 +47,14 @@ function wayOf(from) {
   return 0;
 }
 
+/** Whether a node says itself which way it reads: a worker's Handle, as the main thread told it (its boxes come one by one, each when it is asked for). @param {any} node */
+export const tells = node => node != null && 'rtl' in node;
+
 /** Whether a row runs right to left as it is laid out now (`from`: its node, or its items' nodes in order). @param {any} from */
-export const mirrored = from => wayOf(from) < 0;
+export const mirrored = from => {
+  const node = Array.isArray(from) ? from.find(n => n != null) : from;
+  return tells(node) ? node.rtl === true : wayOf(from) < 0;
+};
 
 /**
  * An arrow key along a row: 'ArrowRight' for the key that points to the
@@ -152,8 +158,7 @@ const HERE = { position: 'absolute', top: 0 };
 /**
  * Where the probe of what opens over the page stands: at the viewport's
  * corner, out of the regions around it, so none hides it from a host that
- * watches it move and none scrolls further for it (a canvas counts a fixed
- * box from where it would flow: its margins end it there).
+ * watches it move and none scrolls further for it.
  * @type {Record<string, any>}
  */
 export const AWAY = { position: 'fixed', top: POINT, left: 2 * POINT, margin: [-POINT, 0, 0, -2 * POINT] };
@@ -172,7 +177,7 @@ function Probe(props) {
   };
   // Heard from the ref: it runs as the probe is built, where a listener has its root and its owner (an effect
   // run by a write from outside the view, a timer's or a store's, has no view being built). Not where it cannot be
-  // measured (a worker's Handle): each step of a scroll would cross to be told nothing.
+  // measured (a view rendered once, to HTML).
   const first = (/** @type {any} */ n) => {
     if (typeof n.getBoundingClientRect === 'function') $moves(n, props.measure);
   };
@@ -204,10 +209,16 @@ export function $flow() {
   const dir = () => /** @type {'ltr' | 'rtl'} */ ($read(told) ? (rtl() ? 'rtl' : 'ltr') : undefined);
   const measure = () => {
     if (node === null) return;
-    const [start, left] = kidsOf(node).map(boxOf);
-    // Gone, not laid out, or scaled to nothing on an axis, they do not say.
-    if (!(start?.width > 0 && start.height > 0)) return;
-    const apart = start.x !== left.x || start.y !== left.y;
+    let apart;
+    if (tells(node)) {
+      if (node.rtl === undefined) return;
+      apart = node.rtl;
+    } else {
+      const [start, left] = kidsOf(node).map(boxOf);
+      // Gone, not laid out, or scaled to nothing on an axis, they do not say.
+      if (!(start?.width > 0 && start.height > 0)) return;
+      apart = start.x !== left.x || start.y !== left.y;
+    }
     if (apart !== $untrack(R, rtl)) $write(on, apart);
     if (!$untrack(R, () => $read(told))) $write(told, true);
   };
@@ -220,12 +231,11 @@ export function $flow() {
  * own (as it bounds a region with), which leaves the text on both sides of it
  * on one line and is no part among children laid out one by one; `node()`
  * (tracked) is the element it is in, null until it is in one (under a Pending
- * that waits). In a worker, where nothing is measured, there is none.
+ * that waits).
  * @returns {{ mark: any, node: () => any }}
  */
 export function $place() {
   const R = $active();
-  if ($lookup(Runtime).runtime === 'worker') return { mark: null, node: () => null };
   const H = $surface();
   const mark = H.marker();
   PROBES.add(mark);

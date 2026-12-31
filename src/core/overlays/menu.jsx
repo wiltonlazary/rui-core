@@ -12,7 +12,7 @@ import { styled, pressLook } from '../../theme/style.js';
 import { pageColors, colorOf, radiusOf, shadowOf } from '../../theme/resolve.js';
 import { alpha } from '../../theme/colors.js';
 import { $popover, PopoverContext, PopoverTrigger, Panel } from './popover.jsx';
-import { $controlled, focus, keyOf, prevent, ActionRow, checkFigures, partOf, remote, inWorker, takes, UP_DOWN, LEFT_RIGHT, ENDS } from './shared.jsx';
+import { $controlled, focus, keyOf, prevent, ActionRow, checkFigures, partOf, takes, UP_DOWN, LEFT_RIGHT, ENDS, PRESSES } from './shared.jsx';
 import { DECOR, flag, marks, state } from '../../theme/meaning.js';
 import { $typeAhead } from '../misc/type-ahead.js';
 import { Chevron } from '../data/parts.jsx';
@@ -159,7 +159,7 @@ export function MenuTrigger(props) {
  * branch's closes by ArrowLeft or Escape, the focus back on its item.
  * `aria-label` names it. Over the page it is as high as the room on its
  * side at most (or its `maxHeight`, when that is less) and its items scroll
- * in it, without bars; in place (`portal={false}`, and in worker mode) it is
+ * in it, without bars; in place (`portal={false}`) it is
  * as high as its items.
  * @param {Record<string, any>} props
  */
@@ -212,7 +212,7 @@ export function MenuPanel(props) {
   return (
     // While an app's menu is open, the browser's own never opens over it or its backdrop: a menu a right press opens
     // (ContextMenu) lies under the pointer before the browser's contextmenu event comes.
-    <Panel store={store} look={look} onKey={onKey} role="menu" aria-label={props['aria-label']} prevent={inWorker() ? `contextmenu ${UP_DOWN} ${ENDS}${across}` : 'contextmenu'} __scrolls>
+    <Panel store={store} look={look} onKey={onKey} role="menu" aria-label={props['aria-label']} prevent="contextmenu" {...takes(`contextmenu ${UP_DOWN} ${ENDS}${across}`)} __scrolls>
       {props.children}
     </Panel>
   );
@@ -280,8 +280,7 @@ export function MenuItem(props) {
   const onKey = (/** @type {any} */ e) => {
     props.onKey?.(e);
     const key = keyOf(e);
-    // In a worker the key presses the item too (nothing there prevents it), and that press chooses it.
-    if ((key === 'Enter' || key === ' ') && !remote(e)) {
+    if (key === 'Enter' || key === ' ') {
       prevent(e);
       choose(e);
     }
@@ -300,8 +299,8 @@ export function MenuItem(props) {
       {...marks(props)}
       selected={props.selected}
       onPress={choose}
-      // a branch's item: the key that opens it, here and not on its wrapper, where the branch's panel lies in a worker
-      {...(props.__takes === undefined ? null : takes(props.__takes))}
+      // a branch's item: the key that opens it too
+      {...takes(props.__takes === undefined ? PRESSES : `${PRESSES} ${props.__takes}`)}
       onKey={onKey}
       style={style}
     >

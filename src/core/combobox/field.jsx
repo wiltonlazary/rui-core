@@ -7,7 +7,7 @@ import { View, Shape, Action, read, $active, $signal, $read, $write } from 'ren-
 import { styled, pressLook } from '../../theme/style.js';
 import { $ui } from '../../theme/theme.jsx';
 import { pageColors, radiusOf, sized, colorOf } from '../../theme/resolve.js';
-import { chevronFigures, crossFigures, keep, isKept } from '../overlays/shared.jsx';
+import { chevronFigures, crossFigures, keep, takes } from '../overlays/shared.jsx';
 import { flag, named, state } from '../../theme/meaning.js';
 import { Lead } from '../flow.jsx';
 import { insetOf, disabledLook, sizeOf } from '../inputs/shared.js';
@@ -90,7 +90,7 @@ export function FieldBox(props) {
     };
   });
   return (
-    <View ref={props.ref} style={style} onPointerDown={props.onPointerDown} onPointerUp={props.onPointerUp} onPointerCancel={props.onPointerCancel} onPress={props.onPress} onKey={props.onKey}>
+    <View ref={props.ref} style={style} prevent={props.prevent} onPointerDown={props.onPointerDown} onPointerUp={props.onPointerUp} onPointerCancel={props.onPointerCancel} onPress={props.onPress} onKey={props.onKey}>
       {props.start === undefined ? <Lead by={inset} /> : section(props.start, false)}
       <View style={inner}>{props.children}</View>
       {props.end === undefined ? <Lead by={inset} /> : section(props.end, props.onPointerDown !== undefined)}
@@ -117,15 +117,17 @@ const touched = e => e?.pointerType === 'touch' || e?.pointerType === 'pen';
  * its pointerdown (`keep`: a clear button, a tag's remove, the trigger) arms
  * nothing, so its press, bubbling here, opens nothing either. Nothing while
  * `locked`, nor for another button than the main one (a right press is a
- * menu's). The box's `onPointerDown`, `onPointerCancel` and `onPress`.
+ * menu's). The box's `onPointerDown`, `onPointerCancel` and `onPress`, and
+ * the press it prevents, named for a worker (the Edit in it keeps its own).
  * @param {{ open: () => void, focus: () => void }} store @param {() => boolean} locked
  */
 export function boxPress(store, locked) {
   let armed = false;
   return {
+    ...takes(() => !locked() && 'pointerdown'),
     onPointerDown: (/** @type {any} */ e) => {
       armed = false;
-      if (locked() || (e?.button ?? 0) !== 0 || isKept(e)) return;
+      if (locked() || (e?.button ?? 0) !== 0) return;
       if (touched(e)) {
         armed = true;
         return;

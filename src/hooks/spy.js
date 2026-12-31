@@ -3,7 +3,7 @@
 // the reading line (the Scroll's top plus `offset`) has reached. Measuring
 // is coalesced to the Clock's frames.
 
-import { $signal, $read, $write, $untrack, $lookup } from 'ren-core';
+import { $signal, $read, $write, $untrack, $lookup, $surface } from 'ren-core';
 import { rooted, ending, later } from './shared.js';
 import { Clock, platformClock } from '../theme/motion.js';
 
@@ -60,7 +60,6 @@ function activeHeading(tops, line, height, end) {
  * A scroll spy: `value` is the index of the heading the reading line has
  * reached (`offset` px below the Scroll's top; 0 before any), measured at
  * the next frame of the nearest Clock after a scroll, a ref or `refresh()`.
- * In a worker, whose refs have no boxes, `value` stays 0.
  * @overload
  * @param {Root} root @param {{ offset?: number }} [options]
  * @returns {SpyHandle}
@@ -76,8 +75,11 @@ export function $spy(...args) {
   const offset = Number(args[0]?.offset ?? 0);
   /** @type {import('../theme/motion.js').ClockValue} */
   let clock = platformClock;
+  /** What tells a worker's view how its nodes lie now (ren-core's `measured`). @type {any} */
+  let H = null;
   try {
     clock = $lookup(Clock);
+    H = $surface();
   } catch {
     // A root outside a view: the platform's frames.
   }
@@ -104,7 +106,11 @@ export function $spy(...args) {
       $write(headings, marks.map(m => m.heading));
     }
     const frame = boxOf(scroller);
-    if (frame === null) return;
+    if (frame === null) {
+      // In a worker, not told yet: read, all this measures is, and the measurement runs again.
+      if (scroller !== null) for (const m of marks) boxOf(m.node);
+      return void scroller?.scrollHeight;
+    }
     const tops = marks.map(m => {
       const box = boxOf(m.node);
       return box === null ? NaN : box.top - frame.top;
@@ -123,7 +129,12 @@ export function $spy(...args) {
     if (cancel !== null || ended) return;
     cancel = clock.frame(() => { // timer: feature, one measurement per frame, however many asks came in it
       cancel = null;
-      if (!ended) later(R, measure);
+      if (ended) return;
+      if (H?.measured !== undefined) cancel = H.measured(() => {
+        cancel = null;
+        if (!ended) measure();
+      });
+      else later(R, measure);
     });
   };
   ending(R, () => {

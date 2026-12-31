@@ -4,8 +4,8 @@ rui's components: a complete set of layout, inputs, combobox, buttons,
 navigation, feedback, overlays, data display and typography, with hooks,
 forms and extensions, built on ren-core's portable primitives. The same
 component renders the same on ren-dom (the browser lays it out), ren-skia
-and ren-three (ren-canv lays it out with Taffy and paints it), in a worker
-too, since it is only application code.
+and ren-three (ren-canv lays it out with Taffy and paints it), and in a
+worker too: placed, dragged, focused and scrolled as on the main thread.
 
 ```jsx
 import { $signal, $active, $read, $write } from 'ren-core';
@@ -407,7 +407,7 @@ presets and the layers.
 | Panes | a number is pixels, a string '30%' a percent of the room (the container less its handles); a pixel list sizes every pane but the last (which takes the rest), a missing size `sizes.box.pane` (200); a percent list sizes every pane as a true percent of the room (under 100% in all leaves the rest empty, over 100% shares the room in proportion), the missing ones sharing what is left, each at least its `min`, a number in it pixels of the room; a given size outside its pane's bounds laid out and told within them; `min` 0 and `max` none (100% in a percent list), each in either unit; `orientation` 'horizontal'; `handleSize` `spacing.xs` (the handle's thickness), `step` its own prop, `spacing.xs` (the keys' step; Shift five), `handle` true: a `sizes.divider.xs` line in `rule` and a `sizes.glyph.xl` × `sizes.track.sm` grip in `edge` |
 | Grid, Avatar.Group | Grid 12 columns, gap lg, Grid.Col `span` a number or 'auto'; Avatar.Group overlap `ratios.mark` of the side (or `overlap`), set apart by shadow sm |
 | ScrollBox | `bars` true: the renderer's bars, as wide as its theme's bar, the thumb the page's `border` on its `track` (`thin` half as wide; false none, no room kept, still scrolling); `onEnd` (an endless list's next page) called within `endGap` (spacing lg) of the end down, after a scroll and as the box or its content changes size, once a frame at most, again once a promise it returns settles; `ScrollBox.Fit` as high as its content up to `maxHeight`, all of it without one (measured on every renderer: a Scroll without a height is the renderer's region high) |
-| ScrollRow | `step` the visible width times `ratios.pad` (three quarters), `buttonSize` md (`sizes.icon`), `draggable` false, `bars` the renderer's; `inView` none: a node of its content (from its ref; an accessor or a signal of one: `inView={() => tabs.get(chosen())}`) kept in sight, clear of the controls: the strip alone moves, as little as shows it, over `MOTION.base` as another is given, at once as the strip or its content is laid out or resized, unless the user has scrolled it elsewhere since (in worker mode, where nothing can be measured, it does not move) |
+| ScrollRow | `step` the visible width times `ratios.pad` (three quarters), `buttonSize` md (`sizes.icon`), `draggable` false, `bars` the renderer's; `inView` none: a node of its content (from its ref; an accessor or a signal of one: `inView={() => tabs.get(chosen())}`) kept in sight, clear of the controls: the strip alone moves, as little as shows it, over `MOTION.base` as another is given, at once as the strip or its content is laid out or resized, unless the user has scrolled it elsewhere since |
 | Sortable | `value` the items in order (`by(item)` tells them apart; the item itself by default), its children `(item, index) => node` drawing a `Sortable.Item` with a `Sortable.Handle`; `orientation` 'vertical', the items spacing xs apart. Only a handle takes its item (`sizes.icon.md`, a grip of six dots, 'Reorder'; its `touchAction` 'none', so a touch elsewhere pans the page): the item follows the pointer along the list while the others make room over `MOTION.quick`, its place the count of the others whose middle it passed. One change is told, at a drop that moved an item: `onCommit(items, from, to)` (the list in its new order, the item's place before and after, as `$list`'s `move(from, to)` takes them) and `onChange(items)`. A drop on its own place, a release further from the list than the item is long, Escape, a press the platform takes back, and a list changed or `disabled` under the move tell nothing and leave the order as it was. The keys on a handle: Space or Enter lifts, the arrows along the list, Home and End move, Space or Enter drops, Escape or Tab gives up; the focus stays on the handle of the item moved. Not supported: scrolling the page or a ScrollBox for a held item, a row that wraps |
 | Marquee | repeat 2, gap lg, fade false (fadeSize xl when on, three stops to the page ground); the copies after the first are `inert` decoration (no Tab stop, no pointer, out of the accessibility tree), the first the live content; it holds still while the user asks for reduced motion |
 | Dropzone | outline, teal valid, orange invalid, interactive |
@@ -434,9 +434,7 @@ What exists is listed in `test/exports.lock.json`; open work is in
   plain there), in a multi-line Edit that wraps and grows as the drawn
   block does (one row at the least), so a block keeps its height and rows
   as it is edited; Enter splits a block, Up and Down leave a block from
-  its first or last drawn row (its Edit's `caretRow()`; where a worker's
-  Handle cannot tell, a one-row block at once and a longer one from its
-  first or last place).
+  its first or last drawn row (its Edit's `caretRow()`).
 - Focus: FocusTrap, `$trap`, Modal, Drawer and a trapped Popover move
   the focus to their first focusable (ren-core's `$focus`) unless given
   one; Launcher's shortcut is heard anywhere in the root (`$keys`). The
@@ -657,29 +655,19 @@ focus: a ScrollBox at -1 is a skip link's target, focused by its ref's
   ActionBar, a Floater, a Pin, a portaled Window, a Dropzone.Screen,
   Notifications, a LoadBar, a Launcher and Modals the one where they are
   rendered (the text menu, the outermost Rui's). An alignment's `-start` and
-  `-end` and a Drawer's `start` and `end` are that way's. (In worker mode,
-  where nothing can be measured, one in the portal layer reads the page's
-  way, and a Drawer's `start` is the left.)
+  `-end` and a Drawer's `start` and `end` are that way's.
   Sliders, Compare, charts, Gantt, a Book, a submenu (it opens to the right),
   the panels' `left` and `right` sides, the motions' `start` (the left) and
   `end` (the right) and the insets you give stay physical, and code reads
   left to right.
-- In worker mode a panel against its trigger (a Popover's, a Menu's, a
-  field's options) lies in the trigger, not in the portal layer: no node can
-  be measured there. It has no backdrop: with `dismiss.outside` a press
-  elsewhere closes it (of several open, the last opened) and goes on to what
-  it is on, unless `portal` is false or hovering opens it. That is a press
-  the root hears (ren-core's `$presses`): not one a handler of yours stops,
-  one on the page outside the root's element, or one on the bare scene of
-  three.js. A button outside its Popover.Trigger that toggles a panel would
-  close it and open it again in one press: make it the trigger, or give
-  `dismiss={{ outside: false }}`. A Modal and a Drawer keep their backdrop,
-  which closes them.
-- In worker mode the arrows, Home, End, PageUp, PageDown and Space a
-  component takes scroll no page, as elsewhere: each part names its own in
-  `prevent` (ren-core's `key:ArrowDown`), which the main thread cancels. A
-  handler of yours names the keys it takes the same way:
-  `<View tabIndex={0} prevent="key:ArrowDown" onKey={…}>`.
+- In worker mode a handler prevents no default (ren-core's `prevent`), so
+  each part names the defaults it takes, which the main thread cancels: the
+  arrows, Home, End, PageUp, PageDown and Space it moves by, a press that
+  keeps the focus, a wheel that turns a ScrollRow. Name yours the same way:
+  `<View tabIndex={0} prevent="key:ArrowDown" onKey={…}>`, or a chord
+  of `$shortcuts` on what holds the focus: `prevent="key:Mod+k"`. Not
+  there in a worker: the field menu (the platform's stays), the file
+  dialog, Dropzone.Screen and what the platform hooks above leave inert.
 - Hooks are rrx-core operations (`$open`, …).
 
 ## Tests

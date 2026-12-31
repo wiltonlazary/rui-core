@@ -130,41 +130,6 @@ describe('the way of a row', () => {
     }
   });
 
-  it('is not asked for in a worker, which cannot measure: no move of it crosses, scroll as the page may', { timeout: 30000 }, async t => {
-    const window = new Window();
-    const container = window.document.body.appendChild(window.document.createElement('main'));
-    const host = /** @type {any} */ ($dom(/** @type {any} */ (window.document)));
-    /** What the worker's view listens to. @type {string[]} */
-    const heard = [];
-    const listen = host.listen;
-    host.listen = (/** @type {any} */ node, /** @type {string} */ type, /** @type {any[]} */ ...rest) => {
-      heard.push(type);
-      return listen.call(host, node, type, ...rest);
-    };
-    const root = $root('worker');
-    const { port1, port2 } = new MessageChannel();
-    const connection = connect(port2, host, container, { schedule: 'now' });
-    const session = serve(() => (
-      <Rui>
-        <TextInput start={<Text>x</Text>} defaultValue="v" />
-        <Table lines="columns"><Table.Body><Table.Row><Table.Cell>cell</Table.Cell></Table.Row></Table.Body></Table>
-        <Popover defaultOpen><Popover.Trigger><Text>open</Text></Popover.Trigger><Popover.Panel><Text>inside</Text></Popover.Panel></Popover>
-      </Rui>
-    ), { port: port1, root });
-    t.after(() => {
-      session.close();
-      connection.close();
-      port1.close();
-      port2.close();
-      $dispose(root);
-      closeWindow(window);
-    });
-    await connection.idle();
-    assert.ok(window.document.body.textContent.includes('inside'), 'shown');
-    assert.ok(heard.length > 0, 'listened to');
-    assert.ok(!heard.includes('move'), `listens to ${[...new Set(heard)].join(', ')}`);
-  });
-
   it('is left to right where nothing says: no node, nothing laid out, one item', () => {
     const at = (/** @type {number} */ x, /** @type {number} */ y = 0) => ({ getBoundingClientRect: () => ({ x, y, width: 10, height: 10 }) });
     assert.equal(alongRow('ArrowLeft', () => parentOf(undefined)), 'ArrowLeft');

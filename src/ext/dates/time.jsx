@@ -15,7 +15,7 @@ import { CloseButton } from '../../core/buttons/index.js';
 import { toSeconds, fromSeconds, formatTime, labelsOf } from './arith.js';
 import { $dateValue, fontOf, cellStyle } from './shared.jsx';
 import { state as aria, flag } from '../../theme/meaning.js';
-import { handled, remote, takes, UP_DOWN, LEFT_RIGHT, MOVES } from '../../core/overlays/shared.jsx';
+import { handled, takes, UP_DOWN, LEFT_RIGHT, MOVES, PRESSES } from '../../core/overlays/shared.jsx';
 import { $breakpoints } from '../../theme/breakpoints.js';
 import { $ui } from '../../theme/theme.jsx';
 import { labelsIn } from '../../theme/labels.js';
@@ -537,7 +537,7 @@ export function TimeSlots(props) {
     }
     value.set(time);
   };
-  const taken = takes(`${UP_DOWN} ${LEFT_RIGHT}`);
+  const taken = takes(`${UP_DOWN} ${LEFT_RIGHT} ${PRESSES}`);
   const move = (/** @type {string} */ time, /** @type {number} */ by) => {
     const list = data();
     let at = list.indexOf(time) + by;
@@ -551,8 +551,7 @@ export function TimeSlots(props) {
     const keys = (/** @type {any} */ e) => {
       const k = alongRow(e.key, () => data().map(t => nodes.get(t)));
       const cols = $untrack(R, columns);
-      // In a worker the key presses the slot too (nothing there prevents it), and that press chooses it.
-      if ((k === 'Enter' || k === ' ') && !remote(e)) {
+      if (k === 'Enter' || k === ' ') {
         e.preventDefault?.();
         press(time());
         return;

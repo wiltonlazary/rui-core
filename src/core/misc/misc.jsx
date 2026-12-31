@@ -1,7 +1,7 @@
 // Miscellaneous: Divider, VisuallyHidden, ScrollBox (and its Fit),
 // ScrollRow and Marquee, on View, Label and Scroll.
 
-import { View, Label, Scroll, Shape, read, $active, $signal, $read, $write, $watch, $untrack, $lookup } from 'ren-core';
+import { View, Label, Scroll, Shape, read, $active, $signal, $read, $write, $watch, $untrack, $lookup, $surface } from 'ren-core';
 import { styled, Nowrap, pressLook } from '../../theme/style.js';
 import { pageColors, spacing, colorOf, sized } from '../../theme/resolve.js';
 import { alpha } from '../../theme/colors.js';
@@ -9,7 +9,8 @@ import { $motion, MOTION, Clock, platformClock } from '../../theme/motion.js';
 import { ending, later } from '../../hooks/shared.js';
 import { $ui } from '../../theme/theme.jsx';
 import { pass } from '../layout/layout.jsx';
-import { $tween, boxOf, capture } from './tween.js';
+import { $measured, $tween, boxOf, capture } from './tween.js';
+import { takes } from '../overlays/shared.jsx';
 import { handOn } from '../ref.js';
 import { ScrollerContext, $bring } from './scroller.js';
 import { $barRoom } from '../../ext/more/shared.js';
@@ -182,8 +183,11 @@ function $endOf(props, scroller) {
   const ui = $ui();
   /** @type {import('../../theme/motion.js').ClockValue} */
   let clock = platformClock;
+  /** What tells a worker's view how its nodes lie now (ren-core's `measured`). @type {any} */
+  let H = null;
   try {
     clock = $lookup(Clock);
+    H = $surface();
   } catch {
     // A root outside a view: the platform's frames.
   }
@@ -195,6 +199,8 @@ function $endOf(props, scroller) {
     if (n == null) return;
     const { scrollTop, clientHeight, scrollHeight } = n;
     if (typeof scrollTop !== 'number' || typeof clientHeight !== 'number' || typeof scrollHeight !== 'number') return;
+    // In a worker, not told yet: it is once this read asks for it.
+    if ('rtl' in n && clientHeight === 0 && scrollHeight === 0) return;
     const gap = Number(read(props.endGap) ?? ui.theme().spacing.lg);
     if (scrollHeight - scrollTop - clientHeight > gap) return;
     const next = props.onEnd?.();
@@ -204,7 +210,12 @@ function $endOf(props, scroller) {
     if (cancel !== null || ended) return;
     cancel = clock.frame(() => { // timer: feature, one check of the end per frame, however many asks came in it
       cancel = null;
-      if (!ended) later(R, check);
+      if (ended) return;
+      if (H?.measured !== undefined) cancel = H.measured(() => {
+        cancel = null;
+        if (!ended) check();
+      });
+      else later(R, check);
     });
   };
   ending(R, () => {
@@ -309,7 +320,7 @@ export function ScrollRow(props) {
     if (node == null || viewport == null) return;
     const strip = boxOf(viewport);
     const box = boxOf(node);
-    // Not laid out (or not measured: a worker), or a node gone.
+    // Not laid out (or not told yet: a worker), or a node gone.
     if (!(strip.width > 0 && box.width > 0)) return;
     sync();
     // Drawn scaled (a Modal growing in), the boxes are too; the scroll is not. A box's fraction of a px is no scale.
@@ -325,13 +336,15 @@ export function ScrollRow(props) {
     rest = goal;
     if (driving || Math.abs(goal - now) >= 0.5) go(goal, duration);
   };
-  $watch(R, () => read(props.inView), () => bring(MOTION.base));
-  const laid = () => {
-    // Resized on its way there (the chosen tab wider), it goes on to where that is now. Moved since by the user, it stays.
-    const kept = driving ? rest >= 0 : Math.abs($untrack(R, () => $read(at)) - rest) < 1;
-    sync();
-    if (kept) bring(driving ? MOTION.base : 0);
-  };
+  const measured = $measured();
+  $watch(R, () => read(props.inView), () => measured(() => bring(MOTION.base)));
+  const laid = () =>
+    measured(() => {
+      // Resized on its way there (the chosen tab wider), it goes on to where that is now. Moved since by the user, it stays.
+      const kept = driving ? rest >= 0 : Math.abs($untrack(R, () => $read(at)) - rest) < 1;
+      sync();
+      if (kept) bring(driving ? MOTION.base : 0);
+    });
   /** A press's distance: `step`, else the visible width times `ratios.pad`. */
   const stride = () => read(props.step) ?? (viewport?.clientWidth ?? 0) * ui.theme().ratios.pad;
   const step = (/** @type {number} */ side) => {
@@ -406,6 +419,7 @@ export function ScrollRow(props) {
           bar.ref(n);
         }}
         {...drag}
+        {...takes(() => ($read(max) <= 0.5 ? false : $read(at) <= 0.5 ? 'wheel:down' : $read(at) >= $read(max) - 0.5 ? 'wheel:up' : 'wheel:up wheel:down'))}
         onWheel={onWheel}
         onScroll={sync}
         onResize={(/** @type {{ height: number }} */ box) => {

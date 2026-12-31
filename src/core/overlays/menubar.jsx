@@ -10,7 +10,7 @@ import { state } from '../../theme/meaning.js';
 import { $typeAhead } from '../misc/type-ahead.js';
 import { Menu, MenuPanel, MenubarContext, $menu } from './menu.jsx';
 import { PopoverTrigger } from './popover.jsx';
-import { $controlled, focus, keyOf, prevent, handled, remote, takes, MOVES } from './shared.jsx';
+import { $controlled, focus, keyOf, prevent, handled, takes, MOVES, PRESSES } from './shared.jsx';
 import { $nextFrame } from '../misc/tween.js';
 import { inShownOrder } from '../shown.js';
 import { pass } from '../layout/layout.jsx';
@@ -156,8 +156,6 @@ function $bar(props) {
     key(entry, e) {
       const i = entries.indexOf(entry);
       const key = keyOf(e);
-      // In a worker Enter and Space press the trigger all the same (nothing there prevents it), and that press opens its menu.
-      if ((key === 'Enter' || key === ' ') && remote(e)) return;
       const n = entries.length;
       if (key === 'ArrowRight' || key === 'ArrowLeft' || key === 'Home' || key === 'End') {
         prevent(e);
@@ -261,7 +259,7 @@ export function MenubarTrigger(props) {
           aria-expanded={state(store.isOpen)}
           style={style}
           onPress={() => bar.press(entry)}
-          {...takes(MOVES)}
+          {...takes(`${MOVES} ${PRESSES}`)}
           onKey={(/** @type {any} */ e) => bar.key(entry, e)}
           onPointerEnter={() => bar.hover(entry)}
         />

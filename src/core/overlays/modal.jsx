@@ -14,11 +14,12 @@ import { $ui } from '../../theme/theme.jsx';
 import { pageColors, radiusOf, shadowOf, spacing, colorOf } from '../../theme/resolve.js';
 import { alpha } from '../../theme/colors.js';
 import { LAYERS } from '../../theme/layers.js';
-import { Layer, $controlled, $presence, timingOf, motionOf, moved, Close, focus, focusStill, STILL, keyOf, activeOf, partOf, dismissOf, shadeColor, shadeOpacity, handled, remote, inWorker, isUncovered } from './shared.jsx';
+import { Layer, $controlled, $presence, timingOf, motionOf, moved, Close, focus, focusStill, STILL, keyOf, activeOf, partOf, dismissOf, shadeColor, shadeOpacity, handled } from './shared.jsx';
 import { DECOR } from '../../theme/meaning.js';
 import { ModalStack, StackContext, seat } from './modal-stack.jsx';
 import { tables } from '../../own.js';
 import { PROBES } from '../shown.js';
+import { $measured } from '../misc/tween.js';
 import { $flow, Standing } from '../flow.jsx';
 import { $order } from './order.js';
 import { ScrollBox } from '../misc/misc.jsx';
@@ -137,17 +138,19 @@ function $dialog(props, kind) {
    */
   const enter = node => {
     content = node;
-    if (read(props.trap) === false) {
-      // Untrapped, the focus stays where the content puts it (a Launcher's search), but `refocus` still
-      // gives it back on close: note it once the flush that shows the content attaches it, before any frame.
-      $after(R, () => {
-        if (isOpen()) note(node);
-      });
-      return;
-    }
+    // Where the focus is, to give it back on close (`refocus`): once the flush that shows the content attaches it,
+    // before any frame. Untrapped, it stays where the content puts it (a Launcher's search).
+    $after(R, () => {
+      if (isOpen()) note(node);
+    });
+    if (read(props.trap) === false) return;
     cancel?.();
     cancel = clock.frame(() => { // timer: feature, the focus once the modal's content is laid out (a measurement's frame)
       cancel = null;
+      // Inside already (a field pressed as it opened), it stays there.
+      let inside = activeOf(node);
+      while (inside !== null && inside !== node) inside = up(inside);
+      if (inside !== null) return;
       note(node);
       // The holder of an earlier opening goes first, so the search below never lands on it (and
       // never loses the focus as it goes).
@@ -158,6 +161,11 @@ function $dialog(props, kind) {
       focusStill(first());
     });
   };
+  const measured = $measured();
+  /** Whether a mouse's press closed it (`onBackdrop`). */
+  let pressed = false;
+  /** Gives the focus back, past the default of the press that closed it. @param {() => void} back */
+  const past = back => (pressed ? measured(back) : back());
   /** Gives the focus back where it was on open (`refocus`); with that element gone, to what stands in its place. */
   const giveBack = () => {
     const to = before;
@@ -169,7 +177,11 @@ function $dialog(props, kind) {
     else refocusFrom(from);
   };
   // Opened again on its way out, its content stays mounted (no `enter` from a new one): it moves the focus in as then.
-  $watch(R, isOpen, open => (open ? content !== null && enter(content) : giveBack()));
+  $watch(R, isOpen, open => {
+    if (!open) return past(giveBack);
+    pressed = false;
+    if (content !== null) enter(content);
+  });
   const owner = $owner(R);
   if (owner != null)
     $cleanup(/** @type {any} */ (owner), () => {
@@ -178,10 +190,12 @@ function $dialog(props, kind) {
       // part, the focus goes back as on close, unless it went somewhere meanwhile.
       if (before === null || place.length === 0) return;
       const top = place[place.length - 1].parent;
-      $after(R, () => {
-        const active = activeOf(top);
-        if (active == null || active === active.ownerDocument?.body) giveBack();
-      });
+      $after(R, () =>
+        past(() => {
+          const active = activeOf(top);
+          if (active == null || active === active.ownerDocument?.body) giveBack();
+        }),
+      );
     });
   const onKey = (/** @type {any} */ e) => {
     if (keyOf(e) === 'Escape' && dismiss().escape) {
@@ -191,27 +205,18 @@ function $dialog(props, kind) {
   };
   // A mouse's press on the backdrop closes it on pointerdown, and the focus goes back at once; the press's default
   // (a browser's mousedown, a canvas's press) would then focus what is under the pointer, the backdrop still
-  // there on its way out, and drop the focus to nothing. Prevented, it leaves the focus where it went back.
+  // there on its way out, and drop the focus to nothing. Prevented, it leaves the focus where it went back; a worker,
+  // which prevents nothing, gives it back past that default (`measured`: a trip later, at once elsewhere).
   // A finger's or a pen's closes it once its tap is over, on the tap's own press (the DOM's click): closed at its
   // pointerdown, the rest of that tap would land on what the backdrop covered (a field under it, opening again);
   // a touch the browser takes for a scroll (pointercancel) closes nothing.
   // The backdrop's parts nest (the layer, the box around the content): the press that armed one bubbles through the
   // others, which leave it armed; a press that began anywhere else (in the dialog) disarms it.
-  // A worker's event says neither what pointed nor its target: the content marks its own (`hears`), what else a frame
-  // holds arms nothing (`onFrame`), and a main press on the backdrop closes the dialog once it is over. A panel open
-  // over the dialog with no backdrop takes it first.
   /** @type {unknown} */
   let armed = null;
-  /** The last event of a press in the content. @type {unknown} */
-  let inside = null;
-  const hear = (/** @type {any} */ e) => void (inside = e);
   const onBackdrop = {
     onPointerDown: (/** @type {any} */ e) => {
       if (e == null) return;
-      if (remote(e)) {
-        if (e !== armed) armed = (e.button ?? 0) !== 0 || e === inside || isUncovered(R) ? null : e;
-        return;
-      }
       if (e.target !== e.currentTarget || !dismiss().outside) {
         if (e.target !== armed) armed = null;
         return;
@@ -222,11 +227,12 @@ function $dialog(props, kind) {
         return;
       }
       e.preventDefault?.();
+      pressed = true;
       close();
     },
     onPointerCancel: () => void (armed = null),
     onPress: (/** @type {any} */ e) => {
-      if (armed === null || e == null || (remote(e) ? e === inside : e.target !== e.currentTarget || e.target !== armed)) return;
+      if (armed === null || e == null || e.target !== e.currentTarget || e.target !== armed) return;
       armed = null;
       if (dismiss().outside) close();
     },
@@ -237,16 +243,6 @@ function $dialog(props, kind) {
     close,
     onKey,
     onBackdrop,
-    /** The layer around all a frame holds. */
-    onFrame: {
-      ...onBackdrop,
-      onPointerDown: (/** @type {any} */ e) => {
-        if (!remote(e)) onBackdrop.onPointerDown(e);
-        else if (e !== armed) armed = null;
-      },
-    },
-    /** What the content hears in a worker, to mark it. */
-    hears: inWorker() ? { onPointerDown: hear, onPress: hear } : null,
     /** Tab stays inside while it traps the focus. */
     trap: () => read(props.trap) !== false,
     motion,
@@ -314,7 +310,7 @@ function Frame(given, kind) {
   return (
     <DialogContext value={ctx}>
       <Standing flow={ctx.flow} when={d.presence.mounted} portal={props.portal}>
-        <Layer built={order.built} layer={order.z} dir={ctx.flow.dir} portal={props.portal} onKey={d.onKey} {...d.onFrame}>
+        <Layer built={order.built} layer={order.z} dir={ctx.flow.dir} portal={props.portal} onKey={d.onKey} {...d.onBackdrop}>
           {given.children}
         </Layer>
       </Standing>
@@ -423,7 +419,7 @@ export function ModalContent(props) {
       <>
         {own.probe()}
         <View style={edge} {...d.onBackdrop}>
-          <View ref={d.enter} trap={d.trap} {...dialog} {...d.hears} style={panel}>
+          <View ref={d.enter} trap={d.trap} {...dialog} style={panel}>
             {props.children}
             {holder()}
           </View>
@@ -479,7 +475,7 @@ export function ModalContent(props) {
   });
   const placed = (
     <View style={inner} {...d.onBackdrop}>
-      <View ref={d.enter} trap={d.trap} {...dialog} {...d.hears} style={content}>
+      <View ref={d.enter} trap={d.trap} {...dialog} style={content}>
         {props.children}
         {holder()}
       </View>
@@ -491,11 +487,12 @@ export function ModalContent(props) {
   const R = $active();
   /** @type {any} */
   let scroll = null;
+  const measured = $measured();
   let below = $untrack(R, () => room().bottom);
   $watch(R, () => room().bottom, px => {
     const by = px - below;
     below = px;
-    if (scroll !== null && by !== 0) scroll.scrollTop += by;
+    if (scroll !== null && by !== 0) measured(() => void (scroll.scrollTop += by));
   });
   return (
     <ScrollBox ref={(/** @type {any} */ n) => (scroll = n)} bars={false} style={scroller}>
@@ -752,7 +749,7 @@ export function Dialog(props) {
         order.built(!over);
         return over ? (
           <>
-            <Layer when={() => dismiss().outside && isOpen()} layer={order.z} onPointerDown={() => void (isUncovered(R) || close())} />
+            <Layer when={() => dismiss().outside && isOpen()} layer={order.z} onPointerDown={close} />
             <Portal>{content}</Portal>
           </>
         ) : (

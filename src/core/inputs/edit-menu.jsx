@@ -168,7 +168,7 @@ export function $editMenu(props) {
           handOn(own.ref, n);
         },
         // The browser's own menu stays shut where rui's opens (and the DOM keeps the field's selection on a right press).
-        prevent: () => (active() ? 'contextmenu' : (read(own.prevent) ?? false)),
+        prevent: () => (active() ? `contextmenu ${read(own.prevent) || ''}` : (read(own.prevent) ?? false)),
         onPointerDown: (/** @type {any} */ e) => {
           own.onPointerDown?.(e);
           press.onPointerDown(e);

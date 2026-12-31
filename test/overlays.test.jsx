@@ -467,6 +467,42 @@ describe('Modal', () => {
     dispose();
   });
 
+  it('leaves the focus on what takes it inside before the first frame, and gives it back on close', () => {
+    for (const on of [onDom, onSkia]) {
+      const clock = manualClock();
+      /** @type {any} */
+      let [field, opener, open] = [null, null, null];
+      const ui = on(() => {
+        open = $signal($active(), false);
+        return (
+          <Rui motion={false}>
+            <Clock value={clock}>
+              <Modal title="Name" open={() => $read(open)} onOpenChange={(/** @type {boolean} */ v) => $write(open, v)}>
+                <Edit ref={(/** @type {any} */ n) => (field = n)} />
+              </Modal>
+              <Action ref={(/** @type {any} */ n) => (opener = n)} text="Open" />
+            </Clock>
+          </Rui>
+        );
+      });
+      const step = () => {
+        clock.advance(250);
+        $flush(ui.root);
+      };
+      const focused = () => opener.getRootNode().activeElement;
+      opener.focus();
+      $write(open, true);
+      $flush(ui.root);
+      field.focus();
+      step();
+      assert.equal(focused(), field);
+      $write(open, false);
+      step();
+      assert.equal(focused(), opener);
+      ui.dispose();
+    }
+  });
+
   it('a press on the backdrop gives the focus back and keeps it through the press, the backdrop still there on its way out', () => {
     const { d, s, dom, open, isOpen, flush, clock, dispose } = setup();
     d.find('Open').focus();

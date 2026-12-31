@@ -13,7 +13,7 @@ import { styled, pressLook } from '../../theme/style.js';
 import { radiusOf, sized, pageColors } from '../../theme/resolve.js';
 import { $ui } from '../../theme/theme.jsx';
 import { heightOf, sizeOf, $value, fieldColors, clamp, chevronShape, eyeShape, marksOf, insetOf, disabledLook, stepOn, stepOf, placesOf, grouped } from './shared.js';
-import { composing, prevent } from '../overlays/shared.jsx';
+import { composing, prevent, takes, UP_DOWN } from '../overlays/shared.jsx';
 import { formatNumber } from '../data/display.jsx';
 import { DECOR, flag } from '../../theme/meaning.js';
 import { Field, outerOf, fieldOf, invalidOf, $fieldName, $nameOf } from './field.jsx';
@@ -51,6 +51,7 @@ export function Input(props) {
  * @property {((typed: string, caret: number, shown: string) => number)=} caret where the caret goes when the text shown is not the text typed
  * @property {((text: string) => [number, number])=} span the part of `text` the caret and the selection stay within (a number between its affixes), after a rewritten edit, on focus and on a press
  * @property {((e: any) => void)=} key
+ * @property {(string | (() => string | false))=} keys the keys `key` prevents, as `prevent` names them (`takes`)
  * @property {((e: any) => void)=} blur
  * @property {((e: any) => void)=} focus
  * @property {any=} ref the Edit's ref
@@ -163,7 +164,7 @@ export function field(props, model) {
   };
   const key = props.onKey;
   const ref = model.ref ?? props.ref;
-  /** The Edit's element (its caret API); a worker's Handle has none. @type {any} */
+  /** The Edit's element (its caret API). @type {any} */
   let node = null;
   /** The caret placement the last keystroke asks for, until this flush's `$commit` round queues it. @type {(() => void) | null} */
   let placing = null;
@@ -248,6 +249,7 @@ export function field(props, model) {
           // A touch's tap places it after its pointerup, so its click takes it into the span too.
           onPointerUp: within,
           onPress: within,
+          ...(model.keys === undefined ? null : takes(model.keys)),
           onKey: (/** @type {any} */ e) => {
             // An input method's keys are its own: the field's commands (steps, Enter, a cell's Backspace) skip them.
             if (!composing(e)) model.key?.(e);
@@ -284,7 +286,7 @@ export function field(props, model) {
         }}
         style={inner}
       />
-      {strip ? <View {...DECOR} onPointerDown={beside.down} onPress={beside.press} style={room} /> : null}
+      {strip ? <View {...DECOR} {...takes('pointerdown')} onPointerDown={beside.down} onPress={beside.press} style={room} /> : null}
       {menu.menu}
       {props.end === undefined ? null : section(props.end, props.endWidth, props.start === undefined)}
     </View>
@@ -587,6 +589,7 @@ export function NumberInput(props) {
             const lead = (/** @type {string} */ t) => span(t, f)[0];
             return after(now, count(typed.slice(lead(typed), at), counted), counted, lead(now));
           },
+          keys: UP_DOWN,
           key: e => {
             if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
               e.preventDefault?.();

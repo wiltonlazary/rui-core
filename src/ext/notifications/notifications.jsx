@@ -4,15 +4,14 @@
 // while the pointer is over it), and the rest waiting beyond `limit`. A
 // leaving one also collapses: it measures its own height as it starts to
 // leave and its height runs from there to 0 with the transition, so the
-// ones after it close the gap (where nothing is laid out to measure, a
-// worker, it only fades). On a narrow viewport each stack claims the room
+// ones after it close the gap. On a narrow viewport each stack claims the room
 // it takes at its edge, which the sheets over the viewport keep clear of.
 
 import { View, Portal, For, Show, read, $active, $signal, $read, $write, $untrack, $watch } from 'ren-core';
 import { styled } from '../../theme/style.js';
 import { Notification } from '../../core/feedback/index.js';
 import { $delay } from '../../core/overlays/shared.jsx';
-import { $tween, boxOf, $nextFrame } from '../../core/misc/tween.js';
+import { $tween, boxOf, $measured, $nextFrame } from '../../core/misc/tween.js';
 import { LAYERS } from '../../theme/layers.js';
 import { MOTION, durationOf } from '../../theme/motion.js';
 import { EFFECTS, transitionStyle } from '../../core/misc/collapse.jsx';
@@ -186,6 +185,7 @@ function Item(p) {
   };
   /** Under the pointer it stays: its whole time runs from the leave. */
   let hovered = false;
+  const measured = $measured();
   const arm = () => {
     const ms = $untrack(R, stays);
     if (ms > 0 && !hovered && !$untrack(R, p.row).leaving) timer.run(ms, () => p.store.hide(id));
@@ -204,8 +204,10 @@ function Item(p) {
     leaving => {
       if (!leaving) return;
       timer.cancel();
-      $write(from, boxOf(node).height);
-      t.to(0, $untrack(R, p.duration), () => p.gone($untrack(R, p.row).key));
+      measured(() => {
+        $write(from, boxOf(node).height);
+        t.to(0, $untrack(R, p.duration), () => p.gone($untrack(R, p.row).key));
+      });
     },
   );
   const wrap = styled({}, theme => {

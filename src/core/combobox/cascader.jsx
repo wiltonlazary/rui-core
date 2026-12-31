@@ -6,7 +6,7 @@ import { View, Label, Action, Edit, Shape, For, Show, read, $active, $signal, $m
 import { styled, pressLook } from '../../theme/style.js';
 import { $ui } from '../../theme/theme.jsx';
 import { fontBelow, pageColors } from '../../theme/resolve.js';
-import { $controlled, keyOf, prevent, partOf, chevronFigures, ActionRow, handled, keep, answer, isAnswered, takes, UP_DOWN, MOVES } from '../overlays/shared.jsx';
+import { $controlled, keyOf, prevent, partOf, chevronFigures, ActionRow, handled, keep, takes, UP_DOWN, MOVES, PRESSES } from '../overlays/shared.jsx';
 import { DECOR, flag, state, $uid } from '../../theme/meaning.js';
 import { $combobox } from './store.js';
 import { Combobox, ComboboxTrigger, ComboboxPanel, ComboboxNoMatch, OptionCheck, optionLook } from './combobox.jsx';
@@ -275,7 +275,7 @@ export function Cascader(props) {
       }
       $write(row, j);
     } else if (key === 'Enter') {
-      answer(e, store);
+      prevent(e);
       const route = list[at];
       if (route !== undefined && !route.disabled) choose(/** @type {TreeNode} */ (route.nodes.at(-1)));
     }
@@ -284,7 +284,7 @@ export function Cascader(props) {
   const columnKey = (e, key) => {
     const at = $untrack(R, here);
     if (!['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter'].includes(key)) return;
-    (key === 'Enter' ? answer : prevent)(e, store);
+    prevent(e);
     if (at === null) {
       $write(cursor, edgeOf($untrack(R, () => nodesAt(first()))));
       return;
@@ -323,7 +323,7 @@ export function Cascader(props) {
     const key = alongRow(keyOf(e), () => boxOfField(store.trigger()));
     if (!$untrack(R, store.isOpen)) {
       if (key === 'ArrowDown' || key === 'Enter' || (key === ' ' && !searchable())) {
-        (key === 'ArrowDown' ? prevent : answer)(e, store);
+        prevent(e);
         store.open();
       }
       return;
@@ -522,10 +522,10 @@ export function Cascader(props) {
       ref={store.setTrigger}
       label={() => read(props['aria-label']) ?? (fieldText() || String(read(props.placeholder) ?? ''))}
       {...comboOf(props, store)}
-      onPress={() => !isAnswered(store) && !locked() && store.toggle()}
+      onPress={() => !locked() && store.toggle()}
       // its pointerdown is its own: the box's opens the panel, whose backdrop would take the press it toggles with
       onPointerDown={keep}
-      {...takes(() => !locked() && (!store.isOpen() ? 'key:ArrowDown' : flat() ? UP_DOWN : MOVES))}
+      {...takes(() => !locked() && (!store.isOpen() ? `key:ArrowDown ${PRESSES}` : `${flat() ? UP_DOWN : MOVES} key:Enter`))}
       onKey={onKey}
       onFocus={focused.onFocus}
       onBlur={focused.onBlur}

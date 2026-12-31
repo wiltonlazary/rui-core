@@ -5,7 +5,7 @@ import { View, Label, Action, Edit, Shape, For, read, $active, $memo, $read, $un
 import { styled, pressLook } from '../../theme/style.js';
 import { $ui } from '../../theme/theme.jsx';
 import { pageColors, radiusOf } from '../../theme/resolve.js';
-import { $controlled, crossFigures, keyOf, prevent, keep } from '../overlays/shared.jsx';
+import { $controlled, crossFigures, keyOf, prevent, keep, takes } from '../overlays/shared.jsx';
 import { $combobox } from './store.js';
 import { Combobox, ComboboxTrigger, ComboboxPanel, ComboboxFilter, OptionsList, $boxed } from './combobox.jsx';
 import { Button } from '../buttons/button.jsx';
@@ -408,6 +408,7 @@ export function TagInput(props) {
               value={search.get}
               placeholder={() => (value.get().length === 0 ? read(props.placeholder) : '')}
               onChange={(/** @type {{ value: string }} */ e) => !locked() && change(e.value)}
+              {...takes(() => !locked() && 'key:Enter')}
               onKey={(/** @type {any} */ e) => {
                 const key = keyOf(e);
                 if (locked()) return;

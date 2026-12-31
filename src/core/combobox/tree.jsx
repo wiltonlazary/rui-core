@@ -5,7 +5,7 @@ import { View, Label, Action, Edit, Shape, For, Show, read, $active, $signal, $m
 import { styled, pressLook } from '../../theme/style.js';
 import { $ui } from '../../theme/theme.jsx';
 import { pageColors } from '../../theme/resolve.js';
-import { $controlled, keyOf, prevent, checkFigures, ActionRow, handled, keep, answer, isAnswered, takes, UP_DOWN, LEFT_RIGHT } from '../overlays/shared.jsx';
+import { $controlled, keyOf, prevent, checkFigures, ActionRow, handled, keep, takes, UP_DOWN, LEFT_RIGHT, PRESSES } from '../overlays/shared.jsx';
 import { $combobox } from './store.js';
 import { Combobox, ComboboxTrigger, ComboboxPanel, ComboboxNoMatch, optionLook } from './combobox.jsx';
 import { FieldBox, Outer, Opener, Clear, editStyle, $focused, comboOf, boxPress, editPress, boxOfField } from './field.jsx';
@@ -197,13 +197,14 @@ export function TreeSelect(props) {
     const s = state(node);
     return s === 1 ? 'true' : s === 0 ? 'false' : 'mixed';
   };
+  const chevronTakes = takes('pointerdown');
   const onKey = (/** @type {any} */ e) => {
     if (locked()) return;
     // The arrow toward the end opens, the other goes back: the field's row tells the way.
     const key = alongRow(keyOf(e), () => boxOfField(store.trigger()));
     if (!$untrack(R, store.isOpen)) {
       if (key === 'ArrowDown' || key === 'Enter' || (key === ' ' && !searchable())) {
-        (key === 'ArrowDown' ? prevent : answer)(e, store);
+        prevent(e);
         store.open();
       }
       return;
@@ -230,7 +231,7 @@ export function TreeSelect(props) {
       if (at.children.length > 0 && $untrack(R, expanded.get).includes(at.value)) toggleOpen(at);
       else if (at.parent !== null) $write(cursor, list.indexOf(at.parent));
     } else if (key === 'Enter' && at !== undefined) {
-      answer(e, store);
+      prevent(e);
       choose(at);
     } else if (key === 'Escape' || key === 'Tab') {
       if (key === 'Escape' && $untrack(R, store.isOpen)) handled(e);
@@ -351,10 +352,10 @@ export function TreeSelect(props) {
                 ref={store.setTrigger}
                 label={() => read(props.placeholder) ?? labelsIn().options}
                 {...comboOf(props, store)}
-                onPress={() => !isAnswered(store) && !locked() && store.toggle()}
+                onPress={() => !locked() && store.toggle()}
                 // its pointerdown is its own: the box's opens the panel, whose backdrop would take the press it toggles with
                 onPointerDown={keep}
-                {...takes(() => !locked() && (store.isOpen() ? `${UP_DOWN} ${LEFT_RIGHT}` : 'key:ArrowDown'))}
+                {...takes(() => !locked() && (store.isOpen() ? `${UP_DOWN} ${LEFT_RIGHT} key:Enter` : `key:ArrowDown ${PRESSES}`))}
                 onKey={onKey}
                 onFocus={focused.onFocus}
                 onBlur={focused.onBlur}
@@ -387,7 +388,7 @@ export function TreeSelect(props) {
                     {n.children.length > 0 ? (
                       // A drawn chevron, not a button: a press opens or closes the node and the focus stays on
                       // the field (the arrows open and close from there).
-                      <View {...DECOR} aria-label={() => (open() ? labelsIn().collapse(n.label) : labelsIn().expand(n.label))} onPointerDown={(/** @type {any} */ e) => {
+                      <View {...DECOR} aria-label={() => (open() ? labelsIn().collapse(n.label) : labelsIn().expand(n.label))} {...chevronTakes} onPointerDown={(/** @type {any} */ e) => {
                         e?.preventDefault?.(); // as a DOM mousedown prevented: no focus moves
                         toggleOpen(n);
                       }} style={() => ({ width: ui.theme().sizes.iconBox.xs, height: ui.theme().sizes.iconBox.xs, shrink: 0, align: 'center', justify: 'center', ...pressLook(ui.theme()) })}>

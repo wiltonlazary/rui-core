@@ -4,7 +4,7 @@
 // region's ContextMenu and a field's own menu (edit-menu.jsx) take them.
 
 import { read, $active, $untrack } from 'ren-core';
-import { $delay, keyOf, prevent, handled, opens } from './shared.jsx';
+import { $delay, keyOf, prevent, handled } from './shared.jsx';
 import { MOTION, durationOf } from '../../theme/motion.js';
 import { pointOf } from '../misc/tween.js';
 
@@ -47,7 +47,6 @@ export function $menuPress(options) {
         pressed = null;
         if (e?.defaultPrevented === true) return;
         prevent(e);
-        opens(e);
         options.open(pointOf(e), false);
         return;
       }

@@ -10,6 +10,7 @@ import { styled, pressLook } from '../../theme/style.js';
 import { radiusOf, pageColors, sized } from '../../theme/resolve.js';
 import { Popover, Modal } from '../../core/overlays/index.js';
 import { TextInput } from '../../core/inputs/index.js';
+import { $measured } from '../../core/misc/tween.js';
 import { Field, FIELD_KEYS, outerOf, invalidOf, $fieldName } from '../../core/inputs/field.jsx';
 import { heightOf } from '../../core/inputs/shared.js';
 import { Button, CloseButton } from '../../core/buttons/index.js';
@@ -286,10 +287,12 @@ export function DateInput(props) {
   };
   /** The calendar was just closed (a pick, Escape, a press outside): the focus it gives back to the field opens nothing. */
   let picked = false;
+  const measured = $measured();
   const shut = () => {
     $write(open, false);
     picked = true;
-    $after(R, () => (picked = false));
+    // In a worker that focus is heard a trip later, before what is measured then.
+    $after(R, () => measured(() => (picked = false)));
   };
   const pick = (/** @type {string | null} */ d) => {
     value.set(d);

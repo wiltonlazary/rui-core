@@ -24,7 +24,7 @@ import { $settings, $dateValue, daySize, fontOf, cellStyle, TodayDot } from './s
 import { DECOR, flag, state as aria } from '../../theme/meaning.js';
 import { alongRow } from '../../core/flow.jsx';
 import { parentOf } from '../../core/shown.js';
-import { remote, takes, MOVES, LEFT_RIGHT, ENDS } from '../../core/overlays/shared.jsx';
+import { takes, MOVES, LEFT_RIGHT, ENDS, PRESSES } from '../../core/overlays/shared.jsx';
 
 /** @typedef {import('./arith.js').CalendarView} CalendarView */
 /** @typedef {import('./shared.jsx').CellState} CellState */
@@ -68,8 +68,8 @@ function $cells() {
   };
 }
 
-/** Whether a key chooses the date it is on: Enter or Space; in a worker they press it all the same (nothing there prevents it), and that press chooses it. @param {any} e */
-const pressKey = e => (e.key === 'Enter' || e.key === ' ') && !remote(e);
+/** Whether a key chooses the date it is on: Enter or Space. @param {any} e */
+const pressKey = e => e.key === 'Enter' || e.key === ' ';
 
 /**
  * A calendar: it shows and moves, and selects nothing
@@ -286,7 +286,7 @@ export function Calendar(props) {
     if (k === 'PageDown') return [l === 'year' ? addYears(d, 1) : addYears(d, 10), 1];
     return null;
   };
-  const taken = takes(() => !still() && `${MOVES} key:PageUp key:PageDown`);
+  const taken = takes(() => !still() && `${MOVES} ${PRESSES} key:PageUp key:PageDown`);
   /** A control's key handler. @param {CalendarView} l @param {() => string} date @param {() => void} press */
   const keysOf = (l, date, press) => (/** @type {any} */ e) => {
     if (still()) return;
@@ -794,7 +794,7 @@ export function DayStrip(props) {
     if (node !== null) node.focus?.();
     else $after(R, () => cells.find('month', d)?.focus?.());
   };
-  const taken = takes(`${LEFT_RIGHT} ${ENDS}`);
+  const taken = takes(`${LEFT_RIGHT} ${ENDS} ${PRESSES}`);
   const Day = (/** @type {() => string} */ date) => {
     const extra = () => /** @type {ControlProps} */ (props.dayOf?.(date()) ?? {});
     const state = () =>

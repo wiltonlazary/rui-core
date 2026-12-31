@@ -13,7 +13,7 @@ import { fontBelow, pageColors, radiusOf, shadowOf, sized, variantColors } from 
 import { Panel, within } from '../overlays/popover.jsx';
 import { Modal } from '../overlays/modal.jsx';
 import { $fits } from '../../hooks/platform.js';
-import { keyOf, prevent, checkFigures, ActionRow, partOf, handled, answer, inWorker, takes, UP_DOWN } from '../overlays/shared.jsx';
+import { keyOf, prevent, checkFigures, ActionRow, partOf, handled, takes, UP_DOWN, PRESSES } from '../overlays/shared.jsx';
 import { $combobox } from './store.js';
 import { Opener, Clear, sizeOf } from './field.jsx';
 import { optionPadOf } from '../inputs/shared.js';
@@ -98,13 +98,13 @@ export function Combobox(props) {
         if (!open) store.open();
         else store.previous();
       } else if (key === 'Enter') {
-        if (open && store.pick()) answer(e, store);
+        if (open && store.pick()) prevent(e);
         else if (button) {
-          answer(e, store);
+          prevent(e);
           toggle();
         }
       } else if (key === ' ' && button) {
-        answer(e, store);
+        prevent(e);
         toggle();
       } else if (key === 'Escape') {
         if (open) {
@@ -131,7 +131,7 @@ export function $unseen(c) {
   const R = $active();
   const unseen = () => $untrack(R, c.store.isOpen) && c.pop.shown?.() === false;
   $presses((/** @type {any} */ e) => {
-    if (unseen() && e !== c.pop.near && !within($untrack(R, c.pop.anchor), e?.target)) c.store.close();
+    if (unseen() && !within($untrack(R, c.pop.anchor), e?.target)) c.store.close();
   });
   return unseen;
 }
@@ -152,8 +152,7 @@ export function ComboboxTrigger(props) {
       ref={c.pop.setAnchor}
       style={() => ({ ...read(props.style) })}
       onResize={() => c.pop.follow?.()}
-      onPointerDown={inWorker() ? (/** @type {any} */ e) => void (c.pop.near = e) : undefined}
-      {...takes(() => read(c.root.keys) !== false && UP_DOWN)}
+      {...takes(() => read(c.root.keys) !== false && (button() ? `${UP_DOWN} ${PRESSES}` : c.store.isOpen() && c.store.active() >= 0 ? `${UP_DOWN} key:Enter` : UP_DOWN))}
       onKey={(/** @type {any} */ e) => e !== c.pop.inside && c.keys(e, button())}
       onFocusOut={() => void (unseen() && c.store.close())}
     >
@@ -454,6 +453,7 @@ export function ComboboxFilter(props) {
             props.onKey?.(e);
             c.keys(e, false);
           },
+          ...takes(() => read(c.root.keys) !== false && (c.store.isOpen() && c.store.active() >= 0 ? `${UP_DOWN} key:Enter` : UP_DOWN)),
         })}
         value={props.value}
         label={() => read(props.placeholder) ?? ''}

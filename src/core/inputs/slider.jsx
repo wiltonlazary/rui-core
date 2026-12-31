@@ -165,7 +165,8 @@ export function track(props, m) {
       </View>
     );
   };
-  const taken = takes(() => !disabled() && MOVES);
+  const taken = takes(() => !disabled() && `${MOVES} pointerdown`);
+  const pressed = takes(() => !disabled() && 'pointerdown');
   const thumb = (/** @type {number} */ i) => {
     /** @returns {Record<string, any>} */
     const look = () => {
@@ -280,6 +281,7 @@ export function track(props, m) {
       <View
         ref={(/** @type {any} */ n) => (area = n)}
         style={areaStyle}
+        {...pressed}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}

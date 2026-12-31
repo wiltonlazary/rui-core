@@ -18,6 +18,7 @@ import { $active, $signal, $read, $write, $batch, $lookup, $owner, $cleanup, $af
 import { Clock } from '../../theme/motion.js';
 import * as M from './model.js';
 import { composing } from '../../core/overlays/shared.jsx';
+import { tells } from '../../core/flow.jsx';
 
 /**
  * Internal, reached by name by Editor.Content only (the package's entry does not export it): for each editor
@@ -501,7 +502,14 @@ export function $editor(options = {}) {
     if (k === 'Enter' && e.shiftKey !== true) {
       if (b.type === 'code') {
         // Enter on the empty last line of a code block leaves it.
-        if (s === null || from !== b.text.length || !b.text.endsWith('\n')) return;
+        if (s === null || from !== b.text.length || !b.text.endsWith('\n')) {
+          // Named to leave it from its last line, a worker's Edit took no line here: it is put in.
+          if (e.defaultPrevented === true && s !== null && tells(nodes.get(id))) {
+            commit(M.splice(current(), id, from, to - from, '\n'));
+            activate(id, from + 1);
+          }
+          return;
+        }
         prevent();
         const trimmed = M.splice(current(), id, b.text.length - 1, 1, '');
         const made = M.insertAfter(trimmed, id);
@@ -536,7 +544,7 @@ export function $editor(options = {}) {
       return;
     }
     // The caret collapsed on the first drawn row, Up leaves for the block before; on the last, Down for the block
-    // after; on another row they move a row. Where the Edit cannot tell its caret's row (a worker's Handle): one row
+    // after; on another row they move a row. Where the Edit cannot tell its caret's row (a worker's, not asked yet): one row
     // shown, they leave at once; more (its Edit wraps, as drawn; a code block's lines), they move a row, the platform
     // taking the caret to the start at the first row, to the end at the last, and leave from its first place (Up) or
     // its last (Down). With no Edit bound (no view: a key sent through the store), the caret is taken at the block's end.

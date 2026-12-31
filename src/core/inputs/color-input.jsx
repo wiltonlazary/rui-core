@@ -15,7 +15,7 @@ import { DECOR, state } from '../../theme/meaning.js';
 import { $eyedropper } from '../../hooks/input.js';
 import { later } from '../../hooks/shared.js';
 import { Panel, panelStyle } from '../overlays/popover.jsx';
-import { $controlled, keyOf, partOf, handled, activeOf, focus, keep, isKept } from '../overlays/shared.jsx';
+import { $controlled, keyOf, partOf, handled, activeOf, focus, keep, PRESSES } from '../overlays/shared.jsx';
 import { handOn } from '../ref.js';
 import { Swatch } from '../data/badge.jsx';
 import { IconButton } from '../buttons/icon-button.jsx';
@@ -284,6 +284,7 @@ export function ColorInput(props) {
       text,
       input,
       key,
+      keys: () => `key:ArrowDown${read(props.typing) === false ? ` ${PRESSES}` : ''}`,
       focus: () => {
         $write(focused, true);
         since = get();
@@ -325,8 +326,7 @@ export function ColorInput(props) {
         ref={store.setAnchor}
         onResize={() => store.follow?.()}
         onPointerDown={(/** @type {any} */ e) => {
-          store.near = e;
-          if ((e != null && e === store.inside) || isKept(e)) return;
+          if (e != null && e === store.inside) return;
           down = (e?.button ?? 0) === 0;
         }}
         onPointerUp={(/** @type {any} */ e) => {

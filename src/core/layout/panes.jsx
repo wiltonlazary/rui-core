@@ -186,7 +186,7 @@ export function Panes(props) {
     if (drag.at !== -1 && drag.last !== null) commit(drag.last);
     drag.at = -1;
   };
-  const taken = takes(() => `${vertical() ? UP_DOWN : LEFT_RIGHT} ${ENDS}`);
+  const taken = takes(() => `${vertical() ? UP_DOWN : LEFT_RIGHT} ${ENDS} pointerdown`);
   const handle = (/** @type {number} */ i) => {
     const style = styled({}, (theme, scheme) => ({
       ...(vertical() ? { height: bar(), minHeight: bar(), width: '100%', cursor: 'row-resize', direction: 'column' } : { width: bar(), minWidth: bar(), height: '100%', cursor: 'col-resize', direction: 'row' }),

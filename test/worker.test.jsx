@@ -1,19 +1,9 @@
-// Views served from a worker, on Skia and on the DOM: what opens over the
-// page answers the presses it gets in direct mode. A worker's node cannot
-// be measured, so a panel lies in its trigger with no backdrop under it,
-// and a worker's event says nothing of the node it is on.
+// Views served from a worker, on Skia and on the DOM: they do what the same
+// view does in direct mode, press by press and key by key.
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { Window } from 'happy-dom';
-import { $root, $dispose, $flush } from 'rrx-core';
 import { View } from 'ren-core';
-import { serve } from 'ren-core/worker';
-import { connect } from 'ren-core/remote';
-import { $dom } from 'ren-dom';
-import { $skia, loadLayout } from 'ren-skia';
 import {
   Rui, Button, Text,
   Popover, Menu, Menubar, Modal, Drawer, Dialog,
@@ -22,176 +12,8 @@ import {
 import { ContextMenu, Gantt, Window as Pane } from 'rui-core/more';
 import { DateSelect, DatePanel, DayStrip, TimeSlots } from 'rui-core/dates';
 import { $outside } from 'rui-core/hooks';
-import { closeWindow, disposeAfter, onDom, onSkia } from './harness.jsx';
-import { css, hidden } from './overlay-harness.jsx';
-
-await loadLayout();
-const font = readFileSync(fileURLToPath(import.meta.resolve('ren-skia/font.ttf')));
-const kit = await (await import('canvaskit-wasm')).default();
-const SIZE = { width: 480, height: 420 };
-
-/**
- * The presses and reads a test makes, on a canvas or a document. A key that
- * is `held` leaves its button before it is up: no press comes of it; nor of
- * a press on the backdrop `let go` of outside the window; `drag` moves the pointer `by` pixels to the right and down
- * from a part it presses.
- * @typedef {{ press: (text: string, button?: number) => Promise<void>, backdrop: (button?: number, gone?: boolean) => Promise<void>, key: (key: string, held?: boolean) => Promise<void>, shows: (text: string) => boolean, focus?: (text: string) => void, at?: (selector: string) => Promise<void>, drag?: (selector: string, by: number) => Promise<void>, text: () => string, close: () => void }} Driver
- */
-
-/**
- * A canvas, pressed where a text is painted: what lies on top there takes the press.
- * @param {any} skia @param {() => Promise<void>} settle @param {() => void} close @returns {Driver}
- */
-function canvas(skia, settle, close) {
-  const texts = () => skia.commands().filter((/** @type {any[]} */ c) => c[0] === 'text');
-  const at = async (/** @type {number} */ x, /** @type {number} */ y, button = 0, gone = false) => {
-    if (button === 0) skia.press(x, y);
-    else skia.secondary(x, y, { button, buttons: button });
-    await settle();
-    if (gone) skia.cancel?.(x, y);
-    else skia.release(x, y);
-    await settle();
-  };
-  return {
-    async press(text, button) {
-      const c = texts().find((/** @type {any[]} */ c) => String(c[1]).trim() === text);
-      if (c === undefined) throw new Error(`no "${text}" painted in: ${this.text()}`);
-      await at(c[2] + 2, c[3] - 3, button);
-    },
-    backdrop: (button, gone) => at(3, SIZE.height - 3, button, gone),
-    async key(key) {
-      skia.key(key);
-      await settle();
-    },
-    shows: text => texts().some((/** @type {any[]} */ c) => String(c[1]).trim() === text),
-    text: () => texts().map((/** @type {any[]} */ c) => String(c[1]).trim()).join('|'),
-    close,
-  };
-}
-
-/**
- * A document, pressed as a browser presses: a box that takes the pointer
- * over the whole layer, later in the page than the text's own, takes the
- * press on it.
- * @param {any} window @param {() => Promise<void>} settle @param {() => void} close @returns {Driver}
- */
-function page(window, settle, close) {
-  const body = window.document.body;
-  /** The Action, the Edit, else the Label that shows a text. @param {string} text */
-  const find = text => {
-    const shown = ['Action', 'Edit', 'Label'].flatMap(role => [...body.querySelectorAll(`[data-ren="${role}"]`)]);
-    return shown.find(n => !hidden(n) && (n.textContent.trim() === text || n.placeholder === text));
-  };
-  const boxes = () => [...body.children];
-  /** @param {any} node */
-  const top = node => {
-    const own = boxes().findIndex(n => n.contains(node));
-    const covers = [...body.querySelectorAll('[data-ren="View"]')].filter(n => {
-      const c = css(n);
-      return !hidden(n) && !n.contains(node) && c.top === '0px' && c.bottom === '0px' && c.left === '0px' && c.right === '0px' && c['pointer-events'] !== 'none' && boxes().findIndex(b => b.contains(n)) > own;
-    });
-    return covers.at(-1) ?? node;
-  };
-  /** @param {any} hit @param {number} [button] @param {boolean} [gone] */
-  const tap = async (hit, button = 0, gone = false) => {
-    const at = { bubbles: true, cancelable: true, composed: true, button, buttons: button === 0 ? 1 : 2, pointerId: 1 };
-    // Unless it is prevented, the focus goes to what takes it there, else away.
-    if (hit.dispatchEvent(new window.PointerEvent('pointerdown', at)) && hit.dispatchEvent(new window.MouseEvent('mousedown', at))) {
-      const to = hit.closest('button, input, textarea, [tabindex]');
-      if (to !== null) to.focus();
-      else window.document.activeElement?.blur();
-    }
-    await settle();
-    if (gone) return;
-    // What the press took away from under the pointer hears no release.
-    const last = hit.isConnected ? hit : body;
-    last.dispatchEvent(new window.PointerEvent('pointerup', { ...at, buttons: 0 }));
-    if (button === 0) last.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
-    await settle();
-  };
-  return {
-    async press(text, button) {
-      const node = find(text);
-      if (node === undefined) throw new Error(`no "${text}" in: ${this.text()}`);
-      await tap(top(node), button);
-    },
-    // The box around a dialog's content lies over the rest of the layer.
-    backdrop: (button, gone) => tap(body.querySelector('[aria-modal="true"]').parentElement, button, gone),
-    async key(key, held = false) {
-      const node = window.document.activeElement ?? body;
-      // A button's own press by the key, unless a handler prevented it.
-      const went = node.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
-      if (went && !held && node.tagName === 'BUTTON' && (key === 'Enter' || key === ' ')) node.click();
-      await settle();
-    },
-    shows: text => find(text) !== undefined,
-    focus: text => find(text)?.closest('button, input').focus(),
-    at: selector => tap(body.querySelector(selector)),
-    drag: async (selector, by) => {
-      const hit = body.querySelector(selector);
-      for (const [type, d] of /** @type {[string, number][]} */ ([['pointerdown', 0], ['pointermove', by / 2], ['pointermove', by], ['pointerup', by]])) {
-        hit.dispatchEvent(new window.PointerEvent(type, { bubbles: true, cancelable: true, composed: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, pointerId: 1, clientX: 100 + d, clientY: 100 + d }));
-        await settle();
-      }
-    },
-    text: () => [...body.querySelectorAll('[data-ren="Label"], [data-ren="Action"]')].filter(n => !hidden(n)).map(n => n.textContent.trim()).join('|'),
-    close,
-  };
-}
-
-/** The view from a worker (a root of its own behind a port) on a canvas or a document. @param {() => any} view @param {'Skia' | 'the DOM'} on @returns {Promise<Driver>} */
-async function served(view, on) {
-  const window = on === 'the DOM' ? new Window({ url: 'http://localhost/', ...SIZE }) : null;
-  const skia = window === null ? /** @type {any} */ ($skia(kit, { font, ...SIZE })) : null;
-  const host = window === null ? skia : $dom(/** @type {any} */ (window.document));
-  const container = window === null ? skia.root : window.document.body.appendChild(window.document.createElement('main'));
-  const root = $root('worker');
-  const { port1, port2 } = new MessageChannel();
-  const connection = connect(port2, host, container, { schedule: 'now' });
-  // Between two listeners a browser runs the microtask that posts what the first one heard: each goes in a message of its own.
-  if (window !== null) {
-    const forward = connection.forward;
-    connection.forward = (...heard) => {
-      forward.apply(connection, heard);
-      connection.flushEvents();
-    };
-  }
-  const session = serve(view, { port: port1, root });
-  const settle = async () => {
-    for (let i = 0; i < 4; i++) {
-      await connection.idle();
-      skia?.present();
-    }
-  };
-  const close = () => {
-    session.close();
-    connection.close();
-    port1.close();
-    port2.close();
-    $dispose(root);
-    skia?.close();
-    if (window !== null) closeWindow(window);
-  };
-  await settle();
-  return window === null ? canvas(skia, settle, close) : page(window, settle, close);
-}
-
-/** The view in direct mode. @param {() => any} view @param {'Skia' | 'the DOM'} on @returns {Promise<Driver>} */
-async function direct(view, on) {
-  const ui = /** @type {any} */ (on === 'Skia' ? onSkia(view, SIZE) : onDom(view, SIZE));
-  const settle = async () => {
-    for (let i = 0; i < 4; i++) {
-      $flush(ui.root);
-      ui.skia?.present();
-      await Promise.resolve();
-    }
-  };
-  await settle();
-  return on === 'Skia' ? canvas(ui.skia, settle, ui.dispose) : page(ui.window, settle, ui.dispose);
-}
-
-/** @type {('Skia' | 'the DOM')[]} */
-const HOSTS = ['Skia', 'the DOM'];
+import { disposeAfter } from './harness.jsx';
+import { HOSTS, direct, same, served } from './worker-harness.jsx';
 
 /** A page of `content` with something to press elsewhere, its panels still. @param {string[]} log @param {() => any} content */
 const app = (log, content) => () => (
@@ -284,80 +106,66 @@ for (const on of HOSTS)
           }
         });
 
-    for (const [what, { view, press = 'Two', typed = false }] of Object.entries(PANELS))
-      it(`${what} closes by a press elsewhere, which goes on to what it is on, and ${typed ? 'not ' : ''}by one on its trigger`, { timeout: 30000 }, async t => {
-        /** @type {string[]} */
-        const log = [];
-        const ui = await served(app(log, () => view(log, {})), on);
-        disposeAfter(t, ui.close);
-        await ui.press('Open');
-        assert.ok(ui.shows(press), 'open');
-        await ui.press('Away');
-        assert.ok(!ui.shows(press), 'closed by a press elsewhere');
-        assert.deepEqual(log, ['away']);
-        await ui.press('Open');
-        assert.ok(ui.shows(press), 'open again');
-        await ui.press('Open');
-        assert.equal(ui.shows(press), typed, 'by one on its trigger');
+    for (const [what, { view, press = 'Two' }] of Object.entries(PANELS))
+      it(`${what} closes by a press elsewhere, which its backdrop takes, and by one on its trigger`, { timeout: 30000 }, async t => {
+        const seen = await same(t, on, log => app(log, () => view(log, {})), async (ui, log) => {
+          const out = [];
+          for (const at of ['Open', 'Away', 'Away', 'Open', 'Open']) {
+            await ui.press(at);
+            out.push([ui.shows(press), ...log.splice(0)]);
+          }
+          return out;
+        });
+        assert.deepEqual(seen, [[true], [false], [false, 'away'], [true], [false]]);
       });
 
     for (const [what, { view, press = 'Two' }] of Object.entries(PANELS))
-      it(`${what} closes as a field elsewhere takes a press to itself`, { timeout: 30000 }, async t => {
-        /** @type {string[]} */
-        const log = [];
-        const fields = () => (
-          <>
-            <Select w={150} placeholder="A select" data={['Red']} popover={{ motion: still }} />
-            <Autocomplete w={150} placeholder="A field" data={['Green']} popover={{ motion: still }} />
-            <View style={{ height: 150 }} />
-            {view(log, {})}
-          </>
+      it(`${what} closes by a press on a field elsewhere, which the next one opens`, { timeout: 30000 }, async t => {
+        const fields = (/** @type {string[]} */ log) => () => (
+          <Rui motion={false}>
+            <View style={{ direction: 'row', gap: 20, padding: 10 }}>
+              <View>
+                <Select w={150} placeholder="A select" data={['Red']} popover={{ motion: still }} />
+                <Autocomplete w={150} placeholder="A field" data={['Green']} popover={{ motion: still }} />
+              </View>
+              {view(log, {})}
+            </View>
+          </Rui>
         );
         for (const [field, option] of [['A select', 'Red'], ['A field', 'Green']]) {
-          const ui = await served(() => <Rui motion={false}><View style={{ padding: [10, 20, 0, 160] }}>{fields()}</View></Rui>, on);
-          disposeAfter(t, ui.close);
-          await ui.press('Open');
-          assert.ok(ui.shows(press), 'open');
-          await ui.press(field);
-          assert.ok(ui.shows(option), `${field}: open`);
-          assert.ok(!ui.shows(press), `${field}: the other closed`);
-          await ui.press('Open');
-          assert.ok(!ui.shows(option), `${field}: closed by the other's trigger`);
-          assert.ok(ui.shows(press), `${field}: which opened it`);
-          ui.close();
+          const seen = await same(t, on, fields, async ui => {
+            const out = [];
+            for (const at of ['Open', field, field]) {
+              await ui.press(at);
+              out.push([press, option].filter(ui.shows).join());
+            }
+            return out;
+          });
+          assert.deepEqual(seen, [press, '', option], field);
         }
       });
 
     it('closes one panel by each press elsewhere, the one inside first; a press in the outer one closes the inner one', { timeout: 30000 }, async t => {
-      /** @type {string[]} */
-      const log = [];
-      const ui = await served(app(log, () => (
+      const seen = await same(t, on, log => app(log, () => (
         <Popover motion={still}>
           <Popover.Trigger><Button>Open</Button></Popover.Trigger>
           <Popover.Panel>
             <Button onPress={() => log.push('outer')}>Outer</Button>
-            <Popover motion={still}>
+            <Popover motion={still} at="right">
               <Popover.Trigger><Button>More</Button></Popover.Trigger>
               <Popover.Panel><Button onPress={() => log.push('inner')}>Inner</Button></Popover.Panel>
             </Popover>
           </Popover.Panel>
         </Popover>
-      )), on);
-      disposeAfter(t, ui.close);
-      const shown = () => ['Outer', 'Inner'].filter(ui.shows).join();
-      await ui.press('Open');
-      await ui.press('More');
-      assert.equal(shown(), 'Outer,Inner');
-      await ui.press('Inner');
-      assert.equal(shown(), 'Outer,Inner', 'a press in the inner one');
-      await ui.press('Outer');
-      assert.equal(shown(), 'Outer', 'one in the outer one');
-      await ui.press('More');
-      await ui.press('Away');
-      assert.equal(shown(), 'Outer', 'one elsewhere');
-      await ui.press('Away');
-      assert.equal(shown(), '', 'and another');
-      assert.deepEqual(log, ['inner', 'outer', 'away', 'away']);
+      )), async (ui, log) => {
+        const out = [];
+        for (const at of ['Open', 'More', 'Inner', 'Outer', 'Outer', 'More', 'Away', 'Away', 'Away']) {
+          await ui.press(at);
+          out.push([['Outer', 'Inner'].filter(ui.shows).join(), ...log.splice(0)].join());
+        }
+        return out;
+      });
+      assert.deepEqual(seen, ['Outer', 'Outer,Inner', 'Outer,Inner,inner', 'Outer', 'Outer,outer', 'Outer,Inner', 'Outer', '', ',away']);
     });
 
     it('of two panels open, the last opened answers a press alone', { timeout: 30000 }, async t => {
@@ -417,8 +225,8 @@ for (const on of HOSTS)
           for (const [trigger, text] of [['Other', 'Item'], ['Open', 'Two']]) {
             await ui.press(trigger);
             assert.equal(shown(), text, `${mode.name}: ${trigger}`);
-            // In direct mode its backdrop takes the first press.
-            if (mode === direct) await ui.press('A field');
+            // Its backdrop takes the first press.
+            await ui.press('A field');
             await ui.press('A field');
             assert.equal(shown(), 'Green', `${mode.name}: the field after ${trigger}`);
             await ui.press('Away');
@@ -442,9 +250,7 @@ for (const on of HOSTS)
     });
 
     it('a menu of the pointer or of a bar takes the press on an item, open by the press that opens it', { timeout: 30000 }, async t => {
-      /** @type {string[]} */
-      const log = [];
-      const ui = await served(app(log, () => (
+      const seen = await same(t, on, log => app(log, () => (
         <>
           <ContextMenu style={{ height: 40 }} popover={{ motion: still }} menu={<Menu.Item onPress={() => log.push('copy')}>Copy</Menu.Item>}>
             <Text>Region</Text>
@@ -461,43 +267,25 @@ for (const on of HOSTS)
             </Menubar.Menu>
           </Menubar>
         </>
-      )), on);
-      disposeAfter(t, ui.close);
-      await ui.press('Region', 2);
-      assert.ok(ui.shows('Copy'), 'open by a right press');
-      await ui.press('Copy');
-      assert.deepEqual(log.splice(0), ['copy']);
-      assert.ok(!ui.shows('Copy'), 'closed by the choice');
-      await ui.press('Region', 2);
-      await ui.press('Away');
-      assert.ok(!ui.shows('Copy'), 'closed by a press elsewhere');
-      assert.deepEqual(log.splice(0), ['away']);
-      await ui.press('File');
-      assert.ok(ui.shows('Save'), 'open from the bar');
-      await ui.press('Save');
-      assert.deepEqual(log.splice(0), ['save']);
-      await ui.press('File');
-      await ui.press('Edit');
-      assert.deepEqual([ui.shows('Save'), ui.shows('Undo')], [false, true], 'its neighbor');
-      await ui.press('Edit');
-      assert.ok(!ui.shows('Undo'), 'closed by its trigger');
+      )), async (ui, log) => {
+        const out = [];
+        for (const [at, button] of /** @type {[string, number?][]} */ ([['Region', 2], ['Copy'], ['Region', 2], ['Away'], ['File'], ['Save'], ['File'], ['Edit'], ['Edit']])) {
+          await ui.press(at, button);
+          out.push([...['Copy', 'Save', 'Undo'].filter(ui.shows), ...log.splice(0)].join());
+        }
+        return out;
+      });
+      assert.deepEqual(seen, ['Copy', 'copy', 'Copy', '', 'Save', 'save', 'Save', 'Undo', '']);
     });
 
-    it("a menu opened by a right press closes the panel open elsewhere", { timeout: 30000 }, async t => {
-      const ui = await served(app([], () => (
-        <>
-          <Select w={150} placeholder="Open" data={['One']} popover={{ motion: still }} />
-          <View style={{ height: 60 }} />
-          <ContextMenu style={{ height: 40 }} popover={{ motion: still }} menu={<Menu.Item>Copy</Menu.Item>}><Text>Region</Text></ContextMenu>
-        </>
-      )), on);
-      disposeAfter(t, ui.close);
-      await ui.press('Open');
-      assert.ok(ui.shows('One'), 'open');
-      await ui.press('Region', 2);
-      assert.deepEqual([ui.shows('One'), ui.shows('Copy')], [false, true]);
-      await ui.press('Away');
-      assert.ok(!ui.shows('Copy'), 'closed by a press elsewhere');
+    it('a menu opens at the point of the press, where the page is scrolled and padded', { timeout: 30000 }, async t => {
+      const seen = await same(t, on, log => app(log, () => (
+        <ContextMenu style={{ height: 120 }} popover={{ motion: still }} menu={<Menu.Item>Copy</Menu.Item>} onOpenChange={(/** @type {boolean} */ v, /** @type {any} */ p) => log.push(`${v} ${p?.x} ${p?.y}`)}><Text>Region</Text></ContextMenu>
+      )), async (ui, log) => {
+        await ui.press('Region', 2);
+        return [ui.shows('Copy'), ...log];
+      });
+      assert.match(String(seen[1]), /^true \d+ \d+$/);
     });
 
     /** Parts that keep the press on them from what is around, each with where it is. @type {Record<string, [string, (log: string[]) => any]>} */
@@ -509,30 +297,18 @@ for (const on of HOSTS)
     };
     if (on === 'the DOM')
       for (const [what, [selector, view]] of Object.entries(KEEPERS))
-        it(`${what} closes the panel open elsewhere`, { timeout: 30000 }, async t => {
-          const ui = await served(app([], () => <><Select w={150} placeholder="Open" data={['One']} popover={{ motion: still }} />{view([])}</>), on);
-          disposeAfter(t, ui.close);
-          await ui.press('Open');
-          assert.ok(ui.shows('One'), 'open');
-          await ui.at?.(selector);
-          assert.ok(!ui.shows('One'), 'closed');
-        });
-    if (on === 'the DOM')
-      for (const [what, [selector, view]] of Object.entries(KEEPERS))
-        it(`${what} drags nothing around it, a panel open elsewhere or not`, { timeout: 30000 }, async t => {
-          /** @param {any} mode @param {boolean} open */
-          const dragged = async (mode, open) => {
+        it(`${what} drags nothing around it`, { timeout: 30000 }, async t => {
+          /** @param {any} mode */
+          const dragged = async mode => {
             /** @type {string[]} */
             const log = [];
             const ui = await mode(app([], () => <><Select w={150} placeholder="Open" data={['One']} popover={{ motion: still }} />{view(log)}</>), on);
             disposeAfter(t, ui.close);
-            if (open) await ui.press('Open');
             await ui.drag(selector, 80);
             return log;
           };
-          const expected = await dragged(direct, false);
-          assert.deepEqual(await dragged(served, false), expected);
-          assert.deepEqual(await dragged(served, true), expected, 'a panel open');
+          const expected = await dragged(direct);
+          assert.deepEqual(await dragged(served), expected);
         });
 
     for (const what of ['Select', 'TreeSelect', 'Cascader'])
@@ -624,8 +400,7 @@ for (const on of HOSTS)
         disposeAfter(t, ui.close);
         await ui.press('Open');
         await ui.press('Open');
-        // Its box: in a worker nothing keeps the focus from leaving by that press, which closes it.
-        if (mode === direct) await ui.press('@');
+        await ui.press('@');
         assert.deepEqual(log, ['true'], mode.name);
         await ui.press('Away');
         assert.deepEqual(log, ['true', 'false', 'away'], mode.name);
@@ -699,8 +474,7 @@ for (const on of HOSTS)
           const ui = await open(t, mode, log);
           await ui.press('Pick');
           assert.ok(ui.shows('One'), `${mode.name}: open`);
-          if (mode === direct) await ui.press('Words');
-          else await ui.backdrop();
+          await ui.press('Words');
           assert.deepEqual([ui.shows('One'), log.join()], [false, ''], `${mode.name}: the panel alone`);
           await ui.press('Pick');
           await ui.press('One');
@@ -715,37 +489,21 @@ for (const on of HOSTS)
     }
 
     for (const [what, view] of Object.entries(DIALOGS))
-      it(`${what} forgets a press on its backdrop that closed nothing`, { timeout: 30000 }, async t => {
+      it(`${what} answers any press on its backdrop, whatever its button, and what comes after it`, { timeout: 30000 }, async t => {
         // A right press, a middle one, and one let go of outside the window (a canvas keeps its pointer).
         for (const [button, gone] of /** @type {[number, boolean][]} */ ([[2, false], [1, false], ...(on === 'the DOM' ? [[0, true]] : [])]))
-          for (const then of ['key', 'button', 'field']) {
-            /** @type {string[]} */
-            const log = [];
-            const ui = await served(() => (
-              <Rui motion={false}>
-                {view({ defaultOpen: true, motion: still, onOpenChange: (/** @type {boolean} */ v) => log.push(String(v)) }, (
-                  <>
-                    <Button onPress={() => log.push('save')}>Save</Button>
-                    <Select w={150} placeholder="Pick" data={['One']} popover={{ motion: still }} />
-                  </>
-                ))}
-              </Rui>
-            ), on);
-            disposeAfter(t, ui.close);
+          await same(t, on, log => () => (
+            <Rui motion={false}>
+              <Button onPress={() => log.push('under')}>Under</Button>
+              {view({ defaultOpen: true, motion: still, onOpenChange: (/** @type {boolean} */ v) => log.push(String(v)) }, <Button onPress={() => log.push('save')}>Save</Button>)}
+            </Rui>
+          ), async (ui, log) => {
             await ui.press('Save');
             await ui.backdrop(button, gone);
-            assert.deepEqual(log.splice(0), ['save'], `button ${button}`);
-            if (then === 'key') {
-              // The focus, where a press on the backdrop took it.
-              await ui.press('Save');
-              await ui.backdrop(button, gone);
-              if (on === 'the DOM') ui.focus('Save');
-              log.length = 0;
-              await ui.key('Enter');
-            } else await ui.press(then === 'button' ? 'Save' : 'Pick');
-            assert.ok(!log.includes('false'), `button ${button}${gone ? ', let go of outside' : ''}, then a ${then}: ${log.join()}`);
-            if (then === 'field') assert.ok(ui.shows('One'), 'its options');
-          }
+            const out = [ui.shows('Save'), ...log.splice(0)];
+            await ui.press(ui.shows('Save') ? 'Save' : 'Under');
+            return [...out, ...log];
+          });
       });
 
     for (const [what, Dialog] of Object.entries({ Modal, Drawer }))
@@ -765,15 +523,6 @@ for (const on of HOSTS)
           disposeAfter(t, ui.close);
           await ui.press('Next');
           assert.deepEqual([log.join(), ui.shows('Words')], ['next', true], mode.name);
-          // In a worker, after a press on the backdrop that closed nothing: a right one, or one let go of outside the window.
-          for (const [button, gone] of /** @type {[number, boolean][]} */ (mode === direct ? [] : on === 'the DOM' ? [[2, false], [0, true]] : [[2, false]])) {
-            await ui.backdrop(button, gone);
-            if (button === 2 && on === 'the DOM') {
-              ui.focus?.('Next');
-              await ui.key('Enter');
-            } else await ui.press('Next');
-            assert.deepEqual([log.splice(1).join(), ui.shows('Words')], ['next', true], `${mode.name}: after button ${button}`);
-          }
           await ui.backdrop();
           assert.deepEqual(log, ['next', 'false'], `${mode.name}: closed by its backdrop`);
         }
@@ -799,22 +548,20 @@ for (const on of HOSTS)
     });
 
     it('Dialog closes by a press outside where asked, a panel open in it first', { timeout: 30000 }, async t => {
-      /** @type {string[]} */
-      const log = [];
-      const ui = await served(app(log, () => (
+      const seen = await same(t, on, log => app(log, () => (
         <Dialog defaultOpen at={{ top: 100, left: 160 }} size={220} motion={still} dismiss={{ outside: true }} onOpenChange={(/** @type {boolean} */ v) => log.push(String(v))}>
           <Button onPress={() => log.push('inside')}>Inside</Button>
           <Select w={150} placeholder="Pick" data={['One']} popover={{ motion: still }} />
         </Dialog>
-      )), on);
-      disposeAfter(t, ui.close);
-      await ui.press('Inside');
-      await ui.press('Pick');
-      assert.ok(ui.shows('One'), 'open');
-      await ui.press('Away');
-      assert.deepEqual([ui.shows('One'), log.join()], [false, 'inside'], 'the panel alone');
-      await ui.press('Away');
-      assert.deepEqual(log, ['inside', 'false'], 'then the dialog');
+      )), async (ui, log) => {
+        const out = [];
+        for (const at of ['Inside', 'Pick', 'Away', 'Away']) {
+          await ui.press(at);
+          out.push([ui.shows('One'), ...log.splice(0)]);
+        }
+        return out;
+      });
+      assert.deepEqual(seen, [[false, 'inside'], [true], [false], [false, 'false']], 'the panel alone, then the dialog');
     });
   });
 

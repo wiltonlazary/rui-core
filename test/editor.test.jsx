@@ -12,7 +12,6 @@ import {
   toHTML, fromHTML, toJSON, fromJSON, toText, normalize, indent, outdent, insertRule, setAlign, shortcut,
 } from 'rui-core/editor';
 import { both, onDom } from './harness.jsx';
-import { offsetAt } from '../src/ext/editor/caret.js';
 
 /** A one-paragraph document. @param {string} text */
 const one = text => createDoc([{ text }]);
@@ -336,17 +335,6 @@ describe('Editor on the DOM and on Skia', () => {
     assert.match(code.getAttribute('style'), /font-family: var\(--ren-mono, ui-monospace/);
     assert.equal(drawn.find((/** @type {any[]} */ c) => c[0] === 'text' && c[1] === 'x()')[6] & 4, 4);
     dispose();
-  });
-
-  it('finds the pressed character on each platform, and none in a worker', () => {
-    assert.equal(offsetAt({ offsetAt: () => 3 }, 0, 0), 3, 'a canvas Label');
-    assert.equal(offsetAt({ offsetAt: () => -1 }, 0, 0), null, 'not drawn');
-    const text = {};
-    const node = { contains: (/** @type {any} */ n) => n === text, ownerDocument: { caretPositionFromPoint: () => ({ offsetNode: text, offset: 2 }) } };
-    assert.equal(offsetAt(node, 0, 0), 2, 'the DOM');
-    assert.equal(offsetAt({ contains: () => true, ownerDocument: { caretRangeFromPoint: () => ({ startContainer: text, startOffset: 1 }) } }, 0, 0), 1, 'caretRangeFromPoint');
-    assert.equal(offsetAt({ contains: () => false, ownerDocument: node.ownerDocument }, 0, 0), null, 'a point in another node');
-    assert.equal(offsetAt({ id: 4 }, 0, 0), null, 'a worker Handle: the caller takes the end');
   });
 
   it('edits a pressed block in an Edit, marks the selection from the toolbar, types into the mark', () => {

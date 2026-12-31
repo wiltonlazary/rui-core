@@ -6,7 +6,7 @@ import { View, Label, Action, Shape, Show, read, $active, $untrack } from 'ren-c
 import { $ui } from '../../theme/theme.jsx';
 import { styled, pressLook } from '../../theme/style.js';
 import { pageColors, radiusOf, shadowOf } from '../../theme/resolve.js';
-import { Close, $controlled, keyOf, partOf, handled, keep, isKept } from '../../core/overlays/shared.jsx';
+import { Close, $controlled, keyOf, partOf, handled, keep } from '../../core/overlays/shared.jsx';
 import { $order } from '../../core/overlays/order.js';
 import { handOn } from '../../core/ref.js';
 import { LAYERS } from '../../theme/layers.js';
@@ -176,6 +176,7 @@ export function Window(props) {
         onPointerMove={grow.move}
         onPointerUp={grow.up}
         onPointerCancel={grow.cancel}
+        {...grow.taken}
         style={() => ({ position: 'absolute', zIndex: 2, ...place(), touchAction: 'none' })}
       />
     );
@@ -197,12 +198,13 @@ export function Window(props) {
       <View
         style={bar}
         onPointerDown={(/** @type {any} */ e) => {
-          if (read(props.draggable) === false || isKept(e)) return;
+          if (read(props.draggable) === false) return;
           move.down(e, { from: { ...$untrack(R, pos.get) } });
         }}
         onPointerMove={move.move}
         onPointerUp={move.up}
         onPointerCancel={move.cancel}
+        {...move.taken}
       >
         {/* The title stands an sm step in: the bar's padding, this and the gap after it. */}
         <Lead by={() => Math.max(0, ui.theme().spacing.sm - ui.theme().control.panelPad - ui.theme().spacing.xs / 2)} />

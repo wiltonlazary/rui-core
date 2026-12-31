@@ -8,7 +8,7 @@ import { $ui } from '../../theme/theme.jsx';
 import { styled } from '../../theme/style.js';
 import { pageColors, radiusOf, shadowOf, spacing } from '../../theme/resolve.js';
 import { LAYERS } from '../../theme/layers.js';
-import { $controlled, $presence, timingOf, motionOf, moved, rectOf, roomOf, measurable, Close, keyOf, dismissOf, handled, keep, isKept, takes, UP_DOWN, LEFT_RIGHT } from './shared.jsx';
+import { $controlled, $presence, timingOf, motionOf, moved, rectOf, roomOf, measurable, Close, keyOf, dismissOf, handled, keep, takes, UP_DOWN, LEFT_RIGHT } from './shared.jsx';
 import { $tween, $nextFrame } from '../misc/tween.js';
 import { DECOR } from '../../theme/meaning.js';
 import { handOn } from '../ref.js';
@@ -216,8 +216,7 @@ const capture = e => {
  * left out) keeps it in range, and the viewport too while contained;
  * `onResize(phase)` hears 'start' and 'end' around each resize. The
  * viewport is a fixed View over it, in a Portal within the portal
- * layer's box (`roomOf`: a nested DOM root's host); where it cannot be
- * measured (a worker's Handle) nothing is contained. The Grip takes focus (an
+ * layer's box (`roomOf`: a nested DOM root's host). The Grip takes focus (an
  * Action, on every renderer): ArrowRight and ArrowLeft make the window
  * wider and narrower, ArrowDown and ArrowUp higher and lower, a
  * `spacing.xs` step a press (8 px), `spacing.xl` with Shift (32 px),
@@ -261,7 +260,7 @@ export function Floater(props) {
   // A Handle inside (it says so as it is made, after the window's style): the window's body then neither drags nor keeps a touch.
   const handled = $signal(R, false);
   const down = (/** @type {any} */ e, /** @type {boolean} */ handle) => {
-    if (read(props.draggable) === false || (!handle && $untrack(R, () => $read(handled))) || drag !== null || isKept(e)) return;
+    if (read(props.draggable) === false || (!handle && $untrack(R, () => $read(handled))) || drag !== null) return;
     const p = $untrack(R, at);
     drag = { ...pointAt(e), top: p.top, left: p.left };
     capture(e);

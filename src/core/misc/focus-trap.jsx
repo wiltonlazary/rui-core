@@ -20,8 +20,7 @@ const HIDDEN = Object.freeze({ position: 'absolute', width: 0, height: 0, minHei
  * Keeps the focus inside its children while `active` (true by default).
  * When it activates (at the Clock's next frame, once laid out), the focus
  * moves to its FocusTrap.Start, or else to its first focusable, on
- * every renderer (ren-core's `$focus`; none in a worker, whose refs are
- * handles: the focus stays where it is until Tab enters). No box scrolls
+ * every renderer (ren-core's `$focus`). No box scrolls
  * to it (`STILL`): what it traps may still be on its way in.
  * @param {Record<string, any>} props
  */
