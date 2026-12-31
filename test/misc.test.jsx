@@ -1128,10 +1128,47 @@ describe('rui-core misc on the DOM and on Skia', () => {
     skia.resize(1300, 300);
     assert.equal(shell().style.gridTemplateColumns, '200px minmax(0, 1fr) 0px', 'wide from sm: its lg width');
     assert.equal(skia.text(), 'Menu nav main');
+    assert.equal(nav.style.zIndex, '', 'a column of its own lies over nothing');
     assert.ok(at('main')[2] > 200, 'main beside the nav');
     dom.resize(900, 300);
     skia.resize(900, 300);
     assert.equal(shell().style.gridTemplateColumns, '120px minmax(0, 1fr) 0px', 'its base width below lg');
+    dispose();
+  });
+});
+
+describe('Shell: a narrow nav over what is raised in main', () => {
+  it('covers a pinned head and a mark, and takes the presses there', () => {
+    /** @type {string[]} */
+    const pressed = [];
+    const view = () => (
+      <Rui>
+        <Shell h={300} header={50} nav={120} fold="sm" hide={{ nav: false }}>
+          <Shell.Header>
+            <Text>head</Text>
+          </Shell.Header>
+          <Shell.Nav>
+            <Button h={100} stretch onPress={() => pressed.push('nav')}>nav</Button>
+          </Shell.Nav>
+          <Shell.Main>
+            <View style={{ position: 'relative', zIndex: LAYERS.raised }}>
+              <Button h={100} stretch onPress={() => pressed.push('raised')}>raised</Button>
+            </View>
+          </Shell.Main>
+        </Shell>
+      </Rui>
+    );
+    const { dom, skia, dispose } = both(view, { width: 480, height: 300 });
+    skia.text();
+    skia.skia.press(240, 100);
+    skia.skia.release(240, 100);
+    assert.deepEqual(pressed, ['nav'], 'the press lands on the nav');
+    assert.ok(skia.text().indexOf('raised') < skia.text().indexOf('nav'), `the nav painted last: ${skia.text()}`);
+    const main = dom.host.querySelector('[role="main"]');
+    const nav = dom.host.querySelector('[role="navigation"]');
+    assert.deepEqual([main.style.zIndex, nav.style.zIndex], ['0', String(LAYERS.raised)], 'main holds its layers in a stacking context under the nav');
+    dom.resize(1300, 300);
+    assert.deepEqual([main.style.zIndex, nav.style.zIndex], ['', ''], 'side by side there is nothing to hold');
     dispose();
   });
 });

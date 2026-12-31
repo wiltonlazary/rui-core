@@ -40,10 +40,6 @@
   and its backdrop, so the first press closes the other panel (`Panel` in
   `src/core/overlays/popover.jsx`). Moving it would lose the scroll it keeps:
   while open, its layer should rise over the panels already open.
-- **A narrow Shell's nav is seen through.** It has the `zIndex` of a
-  Table's sticky header and of a Dot's mark, which come after it in the
-  view: those in Shell.Main show over it and take the presses there
-  (`src/core/layout/shell.jsx`).
 - **In worker mode what needs a node's box, focus or pointer capture falls
   short.** ren-core would have to carry them (its `Handle` and `Input`):
   - a press on a Slider or a RangeSlider sets its minimum (`ratioAt` in

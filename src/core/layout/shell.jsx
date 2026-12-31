@@ -139,7 +139,17 @@ function ShellFooter(props) {
 /** The content, padded by the shell's `padding`: the `main` landmark. @param {Record<string, any>} props */
 function ShellMain(props) {
   const { props: shell } = /** @type {ShellState} */ ($lookup(ShellContext));
-  const style = styled(props, theme => ({ column: 2, row: 2, direction: 'column', minWidth: 0, minHeight: 0, padding: read(shell.padding) == null ? 0 : spacing(theme, read(shell.padding)) }));
+  const view = $shell(shell);
+  const style = styled(props, theme => ({
+    column: 2,
+    row: 2,
+    direction: 'column',
+    minWidth: 0,
+    minHeight: 0,
+    padding: read(shell.padding) == null ? 0 : spacing(theme, read(shell.padding)),
+    // Its own stacking context while a narrow nav or side lies over it: what is raised in it (a sticky head, a mark) stays under them.
+    ...(view.narrow() ? { zIndex: 0 } : null),
+  }));
   return (
     <View role="main" {...pass(props)} style={style}>
       {props.children}
