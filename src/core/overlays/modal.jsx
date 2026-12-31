@@ -462,7 +462,7 @@ export function ModalContent(props) {
   // keeps the layer's width.
   const scroller = () => {
     const clear = room();
-    return { grow: 1, shrink: 1, minHeight: 0, alignSelf: 'stretch', margin: [clear.top, 0, clear.bottom, 0] };
+    return { grow: 1, shrink: 1, minHeight: 0, self: 'stretch', margin: [clear.top, 0, clear.bottom, 0] };
   };
   const content = styled(props, (theme, scheme) => {
     const page = pageColors(theme, scheme);

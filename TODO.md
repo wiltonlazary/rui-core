@@ -26,10 +26,6 @@
   after the canvas changed width or as it changes under an open one
   (`TooltipFollow` in `src/core/overlays/popover.jsx`). Laid out in the
   page's own thread, it is right before the browser shows it.
-- **Two style names are not portable.** `alignSelf` in `src/core/overlays/modal.jsx`
-  (the scroller of a tall Modal) and in `src/core/combobox/tags.jsx` (the
-  button that closes the options) is CSS, which the canvases ignore; the
-  portable name is `self`.
 - **A sheet opened last may lie under what was there.** The layers go by
   kind (`src/theme/layers.js`), not by what opened what: a Modal opened from
   the second of two stacked ones (`$modals().ask()`, a Launcher) lies under

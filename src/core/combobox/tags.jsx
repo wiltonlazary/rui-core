@@ -292,7 +292,7 @@ export function MultiSelect(props) {
             ) : null
           }
           footer={
-            <Button style={{ alignSelf: 'end' }} onPress={() => store.close()}>
+            <Button style={{ self: 'end' }} onPress={() => store.close()}>
               {() => labelsIn().done}
             </Button>
           }

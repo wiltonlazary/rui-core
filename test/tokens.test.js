@@ -14,6 +14,7 @@
 // on any *Size, *Width, *Height, h, w, cutout, gap, size or offset;
 // literal default positions; panel offsets and delays in options objects;
 // radius, speed and strength defaults and ratio-like decimal defaults;
+// CSS names for what the portable style names (`alignSelf`: `self`);
 // pixel font offsets
 // and literal font sizes; stacking orders past 2; pill radii; `duration`
 // defaults in ms; and hidden tables (a constant named for paddings, gaps,
@@ -72,6 +73,8 @@ function argsOf(code, open) {
 }
 
 const RULES = [
+  // A CSS name for what the portable style names: the canvases ignore it (self, align, justify, grow, background, radius).
+  ['portable', /(?<![\w.])(?:alignSelf|alignItems|alignContent|justify(?:Content|Items|Self)|flex(?:Grow|Shrink|Basis|Direction|Wrap)?|backgroundColor|borderRadius|boxShadow|grid(?:Column|Row|Template\w*|Auto\w*)|fontStyle|textDecoration|userSelect|whiteSpace|(?:margin|padding)(?:Top|Right|Bottom|Left))\s*:/],
   // Opacity other than 0 or 1: theme.opacity.{disabled, muted, faint}.
   ['opacity', /\bopacity:\s*(?!(?:0|1)(?![.\d]))(?:\d*\.\d+|\d+)/],
   // Any literal weight: theme.weights.{regular, strong, bold} (or headings.weight).

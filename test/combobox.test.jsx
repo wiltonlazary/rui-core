@@ -1809,6 +1809,10 @@ describe('Lightbox', () => {
     t.pick('Cherry');
     assert.deepEqual(t.values(), [['Apple', 'Cherry'], ['Apple', 'Cherry']]);
     assert.match(t.text(), /Banana .*Done/, 'still open');
+    // the panel's last row, its button at the row's end
+    const done = t.s.find('Done');
+    const [end, inside] = [t.s.box(done).right, t.s.box(done.parent)];
+    assert.ok(t.s.box(done).x > inside.x + 40 && inside.right - end < 20, `Done from ${t.s.box(done).x} to ${end} in ${inside.x} to ${inside.right}`);
     t.press('Done');
     assert.doesNotMatch(t.text(), /Banana/);
     t.dispose();
