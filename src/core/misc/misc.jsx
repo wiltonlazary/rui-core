@@ -303,7 +303,8 @@ export function ScrollRow(props) {
   });
   const go = (/** @type {number} */ to, /** @type {number} */ duration) => {
     sync();
-    const from = $untrack(R, () => $read(at));
+    // From where it was last moved to, or lies.
+    const from = $untrack(R, () => $read(driving ? offset.value : at));
     const goal = Math.max(0, Math.min($untrack(R, () => $read(max)), to));
     driving = false;
     offset.to(from, 0);
@@ -314,6 +315,8 @@ export function ScrollRow(props) {
       place(goal);
     });
   };
+  /** Whether it is laid out, where `inView` shows if one is given: until then it opens there, moving over no time. */
+  let opened = false;
   /** Moves to where `inView` shows between the controls (its start first, where there is no room for all of it), over `duration` ms. */
   const bring = (/** @type {number} */ duration) => {
     const node = $untrack(R, () => read(props.inView));
@@ -322,6 +325,7 @@ export function ScrollRow(props) {
     const box = boxOf(node);
     // Not laid out (or not told yet: a worker), or a node gone.
     if (!(strip.width > 0 && box.width > 0)) return;
+    opened = true;
     sync();
     // Drawn scaled (a Modal growing in), the boxes are too; the scroll is not. A box's fraction of a px is no scale.
     const drawn = strip.width / viewport.clientWidth;
@@ -333,17 +337,20 @@ export function ScrollRow(props) {
     const most = start - room;
     const least = start + box.width / px + room - strip.width / px;
     const goal = Math.max(0, Math.min($untrack(R, () => $read(max)), most, Math.max(least, now)));
+    // On its way there already, it goes on.
+    if (driving && Math.abs(goal - rest) < 0.5) return;
     rest = goal;
     if (driving || Math.abs(goal - now) >= 0.5) go(goal, duration);
   };
   const measured = $measured();
-  $watch(R, () => read(props.inView), () => measured(() => bring(MOTION.base)));
+  $watch(R, () => read(props.inView), () => measured(() => bring(opened ? MOTION.base : 0)));
   const laid = () =>
     measured(() => {
       // Resized on its way there (the chosen tab wider), it goes on to where that is now. Moved since by the user, it stays.
       const kept = driving ? rest >= 0 : Math.abs($untrack(R, () => $read(at)) - rest) < 1;
       sync();
       if (kept) bring(driving ? MOTION.base : 0);
+      if ($untrack(R, () => read(props.inView)) == null) opened = true;
     });
   /** A press's distance: `step`, else the visible width times `ratios.pad`. */
   const stride = () => read(props.step) ?? (viewport?.clientWidth ?? 0) * ui.theme().ratios.pad;

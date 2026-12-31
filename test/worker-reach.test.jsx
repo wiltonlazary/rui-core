@@ -161,6 +161,29 @@ describe('what a worker lays out by what it measures', { concurrency: false }, (
     it(what, { timeout: 30000 }, async t => void (await alike(t, view, steps)));
 });
 
+describe('a ScrollRow kept on what is chosen in it, in a worker', { concurrency: false }, () => {
+  it('goes to it from where the strip lies, resized on its way and once there', { timeout: 30000 }, async t => {
+    /** Frames enough for a move. */
+    const rest = Array.from({ length: 12 }, (_, i) => /** @type {Step} */ (['move', 200 + i, 300]));
+    const seen = await alike(t, log => {
+      const chosen = $signal($active(), 9);
+      /** @type {any[]} */
+      const nodes = [];
+      return (
+        <View style={{ width: 300 }}>
+          <ScrollRow bars={false} inView={() => nodes[$read(chosen)]}>
+            {Array.from({ length: 14 }, (_, i) => (
+              <Button size="sm" ref={(/** @type {any} */ n) => (nodes[i] = n)} style={() => ({ fontWeight: $read(chosen) === i ? 700 : 400, padding: [0, $read(chosen) === i ? 14 : 10] })} onPress={() => (log.push(String(i)), $write(chosen, i))}>{`Tag ${i}`}</Button>
+            ))}
+          </ScrollRow>
+        </View>
+      );
+    }, [...tap(30, 34), ...rest, ...tap(55, 34), ...rest, ...tap(285, 34), ...rest]);
+    assert.ok(told(seen).length > 0, 'one was chosen');
+    assert.ok(new Set(seen.map(s => s.painted.join())).size > 4, 'it moved');
+  });
+});
+
 describe('the way of the rows in a worker', { concurrency: false }, () => {
   it('is that of the page, and turns with it: a panel, a field and a drag', { timeout: 30000 }, async t => {
     /** @type {any[]} */
