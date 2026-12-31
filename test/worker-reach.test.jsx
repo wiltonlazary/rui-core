@@ -16,6 +16,7 @@ import { DatePanel, TimeInput, DateInput } from 'rui-core/dates';
 import { Launcher, $launcher } from 'rui-core/launcher';
 import { Carousel } from 'rui-core/carousel';
 import { Dropzone } from 'rui-core/dropzone';
+import { Editor } from 'rui-core/editor';
 import { $move } from 'rui-core/hooks';
 import { same } from './worker-harness.jsx';
 
@@ -71,6 +72,7 @@ describe('a press and a drag in a worker', { concurrency: false }, () => {
     HueSlider: [say => <View style={{ width: 300 }}><HueSlider aria-label="H" onChange={(/** @type {any} */ v) => say(Math.round(v))} /></View>, drag([120, 26], [220, 300])],
     ColorPicker: [say => <ColorPicker aria-label="C" onChange={say} />, drag([60, 60], [130, 90])],
     Rating: [say => <Rating aria-label="Stars" onChange={say} />, [['move', 90, 30], ...tap(90, 30)]],
+    'the wrapped text of an Editor': [() => <View style={{ width: 150 }}><Editor content="<p>Hello brave world</p><p>Second line</p>"><Editor.Content aria-label="Document" /></Editor></View>, [...tap(80, 45), ['type', '*']]],
     'TextInput beside its text': [say => <TextInput w={200} defaultValue="abc" start={<Text>x</Text>} onChange={say} />, [...tap(213, 38), ['type', 'd'], ...tap(60, 38), ['type', 'e']]],
     Compare: [say => <View style={{ width: 300 }}><Compare before={<Text>B</Text>} after={<Text>A</Text>} onChange={(/** @type {any} */ v) => say(Math.round(v))} /></View>, drag([170, 100], [260, 380])],
     Panes: [say => <View style={{ width: 400, height: 200 }}><Panes onCommit={say}><Panes.Pane><Text>One</Text></Panes.Pane><Panes.Pane><Text>Two</Text></Panes.Pane></Panes></View>, drag([224, 40], [260, 300], [300, 380])],
@@ -79,6 +81,7 @@ describe('a press and a drag in a worker', { concurrency: false }, () => {
     Window: [() => <Pane title="Files" defaultPosition={{ x: 10, y: 10 }}><Text>Inside</Text></Pane>, drag([60, 45], [120, 90], [160, 140])],
     Gantt: [say => <Gantt tasks={[{ id: 'a', name: 'Plan', start: '2026-03-02', end: '2026-03-06' }]} onTaskChange={(/** @type {any} */ b) => say(`${b.start} ${b.end}`)} />, drag([230, 80], [290, 200])],
     Sortable: [say => <Sortable defaultValue={['One', 'Two', 'Three']} onChange={(/** @type {any} */ v) => say(v.join('-'))}>{(/** @type {any} */ item) => <Sortable.Item><View style={{ direction: 'row', height: 40 }}><Sortable.Handle /><Label text={item} /></View></Sortable.Item>}</Sortable>, drag([34, 34], [34, 60], [200, 134])],
+    'Sortable down the page': [say => <View style={{ padding: [120, 0, 0, 0] }}><Sortable defaultValue={['One', 'Two', 'Three']} onChange={(/** @type {any} */ v) => say(v.join('-'))}>{(/** @type {any} */ item) => <Sortable.Item><View style={{ direction: 'row', height: 40 }}><Sortable.Handle /><Label text={item} /></View></Sortable.Item>}</Sortable></View>, drag([34, 154], [34, 180], [40, 215])],
   };
   for (const [what, [view, steps]] of Object.entries(PARTS))
     if (steps.length > 0)

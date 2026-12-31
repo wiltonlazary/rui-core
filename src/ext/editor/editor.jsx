@@ -747,7 +747,7 @@ function EditorContent(props) {
     });
     /** @type {Spot[]} */
     const spots = [];
-    // The pressed character: the pressed Label (or the one under the point) asked where.
+    // The pressed character: the pressed Label (or the one under the point; in a worker, not told its box, the one told of the press) asked where.
     const onPress = (/** @type {any} */ event) => {
       if (editing()) return;
       const { x, y } = pointOf(event);
@@ -755,7 +755,7 @@ function EditorContent(props) {
       const spot = spots.find(s => s.node === event?.target || (event?.target != null && s.node?.contains?.(event.target) === true)) ?? spots.find(s => {
         const r = s.node?.getBoundingClientRect?.();
         return r != null && x >= r.left && x < r.right && y >= r.top && y < r.bottom;
-      });
+      }) ?? spots.find(s => offsetAt(s.node, x, y) !== null);
       const at = spot === undefined ? null : offsetAt(spot.node, x, y);
       editor.activate(id, spot === undefined || at === null ? undefined : spot.start + Math.min(at, spot.length));
     };

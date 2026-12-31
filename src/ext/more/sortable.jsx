@@ -10,13 +10,13 @@ import { pageColors, shadowOf, sized } from '../../theme/resolve.js';
 import { MOTION } from '../../theme/motion.js';
 import { pass } from '../../core/layout/layout.jsx';
 import { $controlled, keyOf, prevent, handled, activeOf, focus, takes, UP_DOWN, LEFT_RIGHT, ENDS, PRESSES } from '../../core/overlays/shared.jsx';
-import { $follow } from '../../core/misc/tween.js';
+import { $follow, $measured } from '../../core/misc/tween.js';
 import { $list } from '../../hooks/collections.js';
 import { handOn } from '../../core/ref.js';
 import { dragger, pointOf, boxOf, clamp } from './shared.js';
 import { DECOR, UNSEEN, flag, state, $uid } from '../../theme/meaning.js';
 import { labelsIn } from '../../theme/labels.js';
-import { alongRow, mirrored } from '../../core/flow.jsx';
+import { alongRow, mirrored, tells } from '../../core/flow.jsx';
 
 /**
  * An item's row, as its list knows it.
@@ -99,9 +99,9 @@ export function Sortable(props) {
   let root = null;
   /**
    * What a move measured as it started: each item's start and length along the list in order, the room the taken one
-   * leaves, the list's own start (a scroll under the pointer moves it), the items' identities, the row taken and the
-   * pointer held (none for the keys).
-   * @type {{ boxes: { start: number, size: number }[], span: number, origin: number, keys: unknown[], row: SortableRow, held: { node: any, id: any } | null } | null}
+   * leaves, the list's own start (a scroll under the pointer moves it), the items' identities, the row taken, the
+   * pointer held (none for the keys), and, while a worker waits to be told the boxes, where the pointer went since.
+   * @type {{ boxes: { start: number, size: number }[], span: number, origin: number, keys: unknown[], row: SortableRow, held: { node: any, id: any } | null, late: { e: any, dx: number, dy: number } | null | undefined } | null}
    */
   let taken = null;
   /** Whether the pointer is where a release gives the move up. */
@@ -134,13 +134,8 @@ export function Sortable(props) {
     taken = null;
     if (!gone && now() !== null) $write(move, null);
   };
-  /** Takes a row's item: measures the list as it lies. @param {SortableRow} row @param {boolean} keys @param {{ node: any, id: any } | null} held */
-  const take = (row, keys, held) => {
-    if (disabled() || row.disabled() || now() !== null) return false;
-    const list = $untrack(R, items);
-    const ordered = [...rows].sort((a, b) => $untrack(R, a.index) - $untrack(R, b.index));
-    const from = ordered.indexOf(row);
-    if (from < 0 || ordered.length !== list.length) return false;
+  /** Measures the list as it lies: each item's start and length, the room the one at `from` leaves, and the list's start. @param {SortableRow[]} ordered @param {number} from */
+  const lay = (ordered, from) => {
     way = !vertical() && mirrored(ordered.map(r => r.node)) ? -1 : 1;
     const boxes = ordered.map(r => {
       const b = along(boxOf(r.node));
@@ -149,9 +144,32 @@ export function Sortable(props) {
     const n = boxes.length;
     // The room the item leaves: to the next one's start, or from the one before's end.
     const span = from < n - 1 ? boxes[from + 1].start - boxes[from].start : n > 1 ? boxes[from].start + boxes[from].size - (boxes[from - 1].start + boxes[from - 1].size) : 0;
-    taken = { boxes, span, origin: along(boxOf(root)).start, keys: list.map(keyOfItem), row, held };
+    return { boxes, span, origin: along(boxOf(root)).start };
+  };
+  const measured = $measured();
+  /** Takes a row's item: measures the list as it lies (in a worker once it is told that, and what the pointer did meanwhile then). @param {SortableRow} row @param {boolean} keys @param {{ node: any, id: any } | null} held */
+  const take = (row, keys, held) => {
+    if (disabled() || row.disabled() || now() !== null) return false;
+    const list = $untrack(R, items);
+    const ordered = [...rows].sort((a, b) => $untrack(R, a.index) - $untrack(R, b.index));
+    const from = ordered.indexOf(row);
+    if (from < 0 || ordered.length !== list.length) return false;
+    /** @type {NonNullable<typeof taken>} */
+    const t = { ...lay(ordered, from), keys: list.map(keyOfItem), row, held, late: undefined };
+    taken = t;
     $write(move, { from, to: from, delta: 0, keys });
-    say(labelsIn().sortableTaken(from + 1, n));
+    say(labelsIn().sortableTaken(from + 1, ordered.length));
+    if (!tells(row.node) || t.boxes.every(b => b.size > 0)) return true;
+    t.late = null;
+    measured(() => {
+      if (taken !== t || t.late === undefined) return;
+      const { late } = t;
+      Object.assign(t, lay(ordered, from));
+      if (!t.boxes.some(b => b.size > 0)) return;
+      t.late = undefined;
+      if (late !== null) follow(late.e, late.dx, late.dy);
+      else $write(move, { .../** @type {SortableMove} */ (now()) });
+    });
     return true;
   };
   /** Gives the move up: every item back in its place, nothing told. */
@@ -188,6 +206,7 @@ export function Sortable(props) {
     const m = now();
     const t = taken;
     if (m === null || t === null || m.keys) return;
+    if (t.late !== undefined) return void (t.late = { e, dx, dy });
     const box = along(boxOf(root));
     const p = pointOf(e);
     const at = vertical() ? { main: p.y, cross: p.x } : { main: way * p.x, cross: p.y };
