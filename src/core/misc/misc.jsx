@@ -151,7 +151,7 @@ function scrollBox(props, fit) {
     return { shrink: 0, ...(direction === undefined ? null : { direction }), ...(gap === undefined ? null : { gap }), ...(align === undefined ? null : { align }) };
   };
   const children = <ScrollerContext value={bring}>{props.children}</ScrollerContext>;
-  const held = ask === null && !fit && props.gutter === undefined ? children : <View onResize={resized} style={props.gutter === undefined ? inner : () => ({ ...inner(), grow: 1, minWidth: 0 })}>{children}</View>;
+  const held = ask === null && !fit && props.gutter === undefined ? children : <View onResize={resized} style={props.gutter === undefined ? inner : () => ({ ...inner(), grow: 1, shrink: 1, minWidth: 0 })}>{children}</View>;
   return (
     <Scroll
       {...pass(props)}

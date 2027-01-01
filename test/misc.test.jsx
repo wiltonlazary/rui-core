@@ -449,6 +449,38 @@ describe('rui-core misc on the DOM and on Skia', () => {
     }
   });
 
+  it('ScrollBox gutter: what it holds narrows to the room beside it, and scrolls across only on an x axis (Skia)', () => {
+    /** A box of 200 px and what it holds, laid out. @param {Record<string, any>} more @param {(ref: (n: any) => void) => any} held */
+    const laid = (more, held) => {
+      /** @type {any} */
+      let box;
+      /** @type {any} */
+      let node;
+      const skia = onSkia(() => (
+        <Rui>
+          <ScrollBox w={200} h={100} bars={false} ref={(/** @type {any} */ n) => (box = n)} {...more}>
+            {held(n => (node = n))}
+          </ScrollBox>
+        </Rui>
+      ));
+      skia.text();
+      const out = { across: box.scrollWidth - box.clientWidth, width: node.getBoundingClientRect().width };
+      skia.dispose();
+      return out;
+    };
+    // a row that wants 300 px and may shrink, as a list item's text beside its actions
+    const row = (/** @type {(n: any) => void} */ ref) => (
+      <View ref={ref} style={{ direction: 'row', height: 20 }}>
+        <View style={{ width: 300, height: 10, shrink: 1, minWidth: 0 }} />
+      </View>
+    );
+    const room = 200 - BASE_THEME.spacing.xs;
+    for (const more of [{}, { onEnd: () => {} }]) assert.deepEqual(laid({ gutter: true, ...more }, row), { across: 0, width: room }, `onEnd: ${'onEnd' in more}`);
+    assert.deepEqual(laid({ gutter: false }, row), { across: 0, width: 200 }, 'no gutter, all the room');
+    const wide = (/** @type {(n: any) => void} */ ref) => <View ref={ref} style={{ width: 500, height: 20, shrink: 0 }} />;
+    assert.ok(laid({ gutter: true, axis: 'x' }, wide).across >= 300, 'what does not shrink still scrolls across');
+  });
+
   it('ScrollBox onEnd: asks at the end, again after a page that did not fill it, and stops when there is nothing to read (Skia)', async () => {
     const clock = manualClock();
     /** @type {number[]} */
